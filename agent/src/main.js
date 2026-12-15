@@ -43,7 +43,7 @@ function trayIcon() { try { const i = nativeImage.createFromDataURL("data:image/
 
 function createWindow(payload, visible) {
   win = new BrowserWindow({
-    width: 460, height: 320, show: visible, resizable: false,
+    width: 460, height: 560, show: visible, resizable: false,
     title: "Orb — Acesso Remoto",
     webPreferences: { nodeIntegration: true, contextIsolation: false, backgroundThrottling: false },
   });
@@ -146,6 +146,23 @@ ipcMain.handle("fs-rename", (_e, { fromPath, toName }) => { const p = path.join(
 ipcMain.handle("fs-delete", (_e, target) => { fs.rmSync(target, { recursive: true, force: true }); return { ok: true }; });
 
 ipcMain.on("copy-code", (_e, code) => { try { clipboard.writeText(String(code || "")); } catch {} });
+
+// Controlar outra maquina: abre o console (site) como operador, ja com o codigo.
+let opWin = null;
+ipcMain.on("open-operator", (_e, code) => {
+  const c = String(code || "").replace(/\D/g, "");
+  if (c.length < 6) return;
+  const url = "https://orb.uwy.app/?code=" + encodeURIComponent(c);
+  if (opWin && !opWin.isDestroyed()) { opWin.loadURL(url); opWin.show(); opWin.focus(); return; }
+  opWin = new BrowserWindow({
+    width: 1180, height: 760, title: "Orb — Controlando " + c,
+    backgroundColor: "#04120a",
+    webPreferences: { nodeIntegration: false, contextIsolation: true },
+  });
+  opWin.setMenuBarVisibility(false);
+  opWin.loadURL(url);
+  opWin.on("closed", () => { opWin = null; });
+});
 
 // ---- Autostart (sobe junto com o sistema) ----
 function enableAutoStart() {

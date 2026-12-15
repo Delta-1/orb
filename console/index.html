@@ -484,6 +484,9 @@ applyTheme(localStorage.getItem("orb_theme")||"matrix");
 applyCfg(); renderSaved(); buildMenu();
 typeTo($("sub"), "// REMOTE DESKTOP · UWY");
 $("code").focus();
+// Auto-conectar quando vier codigo no link (?code=XXXX ou ?c=XXXX) — usado pelo QR de compartilhamento.
+(function(){ try{ var q=new URLSearchParams(location.search); var c=(q.get("code")||q.get("c")||"").replace(/\D/g,"");
+  if(c.length>=6){ $("code").value=c; setTimeout(connect, 400); } }catch(e){} })();
 </script>
 </body>
 </html>

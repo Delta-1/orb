@@ -10,9 +10,33 @@ const ICE = [
 
 const statusEl = document.getElementById("status");
 const codeEl = document.getElementById("code");
-const copyBtn = document.getElementById("copy");
+const qrEl = document.getElementById("qr");
+const remoteEl = document.getElementById("remote");
+const connectBtn = document.getElementById("connect");
+const connStatus = document.getElementById("connStatus");
 const setStatus = (t) => { if (statusEl) statusEl.textContent = t; };
 const fmt = (c) => String(c || "").replace(/(\d{3})(?=\d)/g, "$1 ").trim();
+const SITE = "https://orb.uwy.app";
+let QR = null; try { QR = require("qrcode"); } catch (e) {}
+
+function flashCopied() {
+  if (!codeEl) return; const prev = codeEl.textContent;
+  codeEl.classList.add("copied"); codeEl.textContent = "Copiado!";
+  setTimeout(() => { codeEl.classList.remove("copied"); codeEl.textContent = prev; }, 1200);
+}
+function copyMyCode() { ipcRenderer.send("copy-code", cfg?.accessCode); flashCopied(); }
+codeEl?.addEventListener("click", copyMyCode);
+qrEl?.addEventListener("click", copyMyCode);
+
+function doConnect() {
+  const code = (remoteEl?.value || "").replace(/\D/g, "");
+  if (code.length < 6) { if (connStatus) connStatus.textContent = "Digite um código válido."; return; }
+  if (connStatus) connStatus.textContent = "Abrindo controle…";
+  ipcRenderer.send("open-operator", code);
+  setTimeout(() => { if (connStatus) connStatus.textContent = ""; }, 1500);
+}
+connectBtn?.addEventListener("click", doConnect);
+remoteEl?.addEventListener("keydown", (e) => { if (e.key === "Enter") doConnect(); });
 
 let supabase = null, cfg = null, channel = null, pc = null, stream = null;
 let videoSender = null, audioSender = null;
@@ -31,12 +55,15 @@ const QUALITY = {
 ipcRenderer.on("config", async (_e, config) => {
   cfg = config;
   if (codeEl) codeEl.textContent = fmt(cfg.accessCode);
+  const shareUrl = SITE + "/?code=" + encodeURIComponent(cfg.accessCode);
+  if (qrEl && QR) {
+    try { qrEl.src = await QR.toDataURL(shareUrl, { margin: 1, width: 192, color: { dark: "#0b0f16", light: "#ffffff" } }); } catch (e) {}
+  }
   if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) { setStatus("Configuração ausente (config.json)."); return; }
   supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: false } });
   join();
-  setStatus("Online — pronto. Informe o código ao operador.");
+  setStatus("Online — pronto. Compartilhe seu código para receber suporte.");
 });
-copyBtn?.addEventListener("click", () => { ipcRenderer.send("copy-code", cfg?.accessCode); copyBtn.textContent = "Copiado!"; setTimeout(() => (copyBtn.textContent = "Copiar código"), 1500); });
 
 function join() {
   channel = supabase.channel(`orb-${cfg.accessCode}`, { config: { broadcast: { self: false } } });
