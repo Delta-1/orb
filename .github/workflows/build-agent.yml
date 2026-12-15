@@ -1,16 +1,22 @@
-name: Build Orb Agent (.exe)
+name: Build Orb Agent
 
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
     paths:
-      - "**"
-      - ".github/workflows/build.yml"
+      - "agent/**"
+      - ".github/workflows/build-agent.yml"
+
+permissions:
+  contents: write
 
 jobs:
   windows:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: agent
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,18 +30,22 @@ jobs:
         run: npm run dist:win
       - uses: actions/upload-artifact@v4
         with:
-          name: OrbAcessoRemoto-exe
-          path: dist/OrbAcessoRemoto-Setup.exe
+          name: OrbAcessoRemoto-windows
+          path: agent/dist/OrbAcessoRemoto-Setup.exe
           if-no-files-found: error
 
   linux:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "20" }
+      - name: Dependências do sistema (libnut/captura)
+        run: sudo apt-get update && sudo apt-get install -y libxtst-dev libpng++-dev
       - name: Config pública
-        shell: bash
         run: cp config.public.json config.json
       - name: Instalar dependências
         run: npm install
@@ -44,5 +54,22 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: OrbAcessoRemoto-linux
-          path: dist/*.AppImage
+          path: agent/dist/*.AppImage
           if-no-files-found: error
+
+  release:
+    needs: [ windows, linux ]
+    runs-on: ubuntu-latest
+    if: ${{ always() && (needs.windows.result == 'success' || needs.linux.result == 'success') }}
+    steps:
+      - name: Baixar artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Publicar Release "latest"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Orb Agent (latest)
+          files: dist/**/*
+          fail_on_unmatched_files: false
