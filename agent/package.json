@@ -6,8 +6,8 @@
   "type": "commonjs",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win",
-    "dist:linux": "electron-builder --linux"
+    "dist:win": "electron-builder --win --publish always",
+    "dist:linux": "electron-builder --linux --publish always"
   },
   "dependencies": {
     "@nut-tree-fork/nut-js": "^4.2.0",
@@ -22,14 +22,16 @@
     "appId": "app.uwy.orb.remote",
     "productName": "Orb Acesso Remoto",
     "files": ["src/**/*", "config.json"],
-    "win": { "target": "nsis", "requestedExecutionLevel": "requireAdministrator" },
-    "nsis": {
+    "compression": "maximum",
+    "publish": [{ "provider": "github", "owner": "Delta-1", "repo": "orb", "releaseType": "release" }],
+    "win": { "target": "nsis-web", "requestedExecutionLevel": "requireAdministrator" },
+    "nsisWeb": {
       "oneClick": true,
       "perMachine": true,
       "allowElevation": true,
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "OrbAcessoRemoto-Setup.exe",
+      "artifactName": "OrbAcessoRemoto-Web-Setup.${ext}",
       "shortcutName": "Orb Acesso Remoto"
     },
     "linux": { "target": "AppImage", "artifactName": "OrbAcessoRemoto.AppImage" }

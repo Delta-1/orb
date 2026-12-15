@@ -26,15 +26,13 @@ jobs:
         run: cp config.public.json config.json
       - name: Instalar dependências
         run: npm install
-      - name: Gerar instalador (.exe)
+      - name: Gerar instalador web (.exe pequeno) e publicar
         run: npm run dist:win
-      - uses: actions/upload-artifact@v4
-        with:
-          name: OrbAcessoRemoto-windows
-          path: agent/dist/OrbAcessoRemoto-Setup.exe
-          if-no-files-found: error
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   linux:
+    needs: [ windows ]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -49,27 +47,7 @@ jobs:
         run: cp config.public.json config.json
       - name: Instalar dependências
         run: npm install
-      - name: Gerar AppImage
+      - name: Gerar AppImage e publicar
         run: npm run dist:linux
-      - uses: actions/upload-artifact@v4
-        with:
-          name: OrbAcessoRemoto-linux
-          path: agent/dist/*.AppImage
-          if-no-files-found: error
-
-  release:
-    needs: [ windows, linux ]
-    runs-on: ubuntu-latest
-    if: ${{ always() && (needs.windows.result == 'success' || needs.linux.result == 'success') }}
-    steps:
-      - name: Baixar artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: dist
-      - name: Publicar Release "latest"
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: Orb Agent (latest)
-          files: dist/**/*
-          fail_on_unmatched_files: false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
