@@ -1,0 +1,8 @@
+{
+  "name": "orb-console",
+  "version": "1.0.0",
+  "description": "Orb — console do operador (orb.uwy.app)",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

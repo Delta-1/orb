@@ -4,86 +4,103 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>ORB · ACESSO REMOTO</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23040a06'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%2339ff7a' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%2339ff7a'/%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/favicon.svg">
+<meta name="theme-color" content="#040a06">
+<meta property="og:title" content="Orb · Acesso Remoto">
+<meta property="og:description" content="Controle um computador de qualquer lugar. Digite o código e conecte.">
+<meta property="og:image" content="/favicon.svg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
 <style>
-  :root{ --g:#39ff7a; --gd:#1f8f45; }
+  :root{ --g:#39ff7a; --gd:#1f8f45; --bg:#040a06; }
   *{box-sizing:border-box}
   html,body{height:100%;margin:0}
-  body{background:#040a06;color:var(--g);font-family:"Share Tech Mono","Courier New",monospace;
-    text-shadow:0 0 6px rgba(57,255,122,.45);letter-spacing:1px;height:100dvh;overflow:hidden;animation:flick 4s infinite}
-  body.nocrt{animation:none}
-  @keyframes flick{0%,100%{opacity:1}48%{opacity:.98}50%{opacity:.95}52%{opacity:.99}}
-  /* scanlines */
-  #fx-scan{content:"";position:fixed;inset:0;pointer-events:none;z-index:80;
-    background:repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.30) 3px, rgba(0,0,0,0) 4px)}
+  body{background:var(--bg);color:var(--g);font-family:"Share Tech Mono","Courier New",monospace;
+    text-shadow:0 0 5px rgba(57,255,122,.35);letter-spacing:1px;height:100dvh;overflow:hidden}
+  #fx-scan{position:fixed;inset:0;pointer-events:none;z-index:80;
+    background:repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 3px, rgba(0,0,0,.14) 3px, rgba(0,0,0,.14) 4px)}
   body.noscan #fx-scan{display:none}
-  /* curvatura CRT: vinheta + cantos + leve brilho */
   #fx-crt{position:fixed;inset:0;pointer-events:none;z-index:85;
-    background:radial-gradient(ellipse 100% 100% at center, rgba(0,0,0,0) 60%, rgba(0,0,0,.75) 100%);
-    box-shadow:inset 0 0 120px rgba(0,0,0,.9), inset 0 0 40px rgba(57,255,122,.07);border-radius:18px}
+    background:radial-gradient(ellipse 100% 100% at center, rgba(0,0,0,0) 62%, rgba(0,0,0,.65) 100%);
+    box-shadow:inset 0 0 100px rgba(0,0,0,.8), inset 0 0 36px rgba(57,255,122,.06);border-radius:16px}
   body.nocrt #fx-crt{display:none}
   .screen{height:100dvh;display:flex;flex-direction:column;padding:14px 18px}
   .hud{display:flex;justify-content:space-between;align-items:center;font-size:14px}
-  .hud .ic{cursor:pointer;border:1px solid var(--gd);border-radius:6px;padding:4px 8px;margin-left:6px;color:var(--g)}
+  .hud .ic{cursor:pointer;border:1px solid var(--gd);border-radius:6px;padding:5px 9px;margin-left:6px;color:var(--g)}
   .hud .ic:hover{background:var(--g);color:#04120a}
-  .blink{animation:bl 1s steps(1) infinite}
+  .blink{animation:bl 1.1s steps(1) infinite}
   @keyframes bl{50%{opacity:0}}
   .mid{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
-  .dashwrap{display:flex;align-items:center;gap:12px;font-size:clamp(14px,2.4vw,24px)}
+  .dashwrap{display:flex;align-items:center;gap:12px;font-size:clamp(13px,2.2vw,22px)}
   .dashwrap .d{flex:1;overflow:hidden;white-space:nowrap;color:var(--gd)}
-  h1.title{font-family:"VT323",monospace;font-size:clamp(48px,13vh,120px);line-height:.85;margin:4px 0}
-  .sub{font-size:clamp(13px,1.8vh,18px);color:var(--gd);min-height:20px}
-  .promptbox{border:2px solid var(--gd);border-radius:4px;padding:clamp(8px,1.4vh,16px) 16px;display:flex;align-items:center;gap:10px;background:rgba(10,30,15,.25);margin-top:10px}
-  .promptbox.sel,.promptbox:focus-within{border-color:var(--g);box-shadow:0 0 14px rgba(57,255,122,.35)}
-  .caret{font-size:clamp(22px,3vh,30px)}
+  h1.title{font-family:"VT323",monospace;font-size:clamp(46px,12vh,110px);line-height:.85;margin:4px 0}
+  .sub{font-size:clamp(12px,1.7vh,17px);color:var(--gd);min-height:18px}
+  .promptbox{border:2px solid var(--gd);border-radius:6px;padding:clamp(8px,1.4vh,15px) 16px;display:flex;align-items:center;gap:10px;background:rgba(10,30,15,.3);margin-top:12px}
+  .promptbox.sel,.promptbox:focus-within{border-color:var(--g);box-shadow:0 0 14px rgba(57,255,122,.3)}
+  .caret{font-size:clamp(20px,3vh,28px)}
   #code{flex:1;background:transparent;border:0;outline:0;color:var(--g);font-family:inherit;
     font-size:clamp(22px,5vh,38px);letter-spacing:8px;text-shadow:inherit;min-width:0}
-  #code::placeholder{color:var(--gd);opacity:.55;letter-spacing:2px}
+  #code::placeholder{color:var(--gd);opacity:.5;letter-spacing:2px}
   .btn{font-family:inherit;cursor:pointer;background:transparent;color:var(--g);border:2px solid var(--g);
-    padding:clamp(8px,1.5vh,16px);font-size:clamp(15px,2vh,20px);text-transform:uppercase;letter-spacing:3px;text-shadow:inherit;width:100%;margin-top:10px}
+    padding:clamp(8px,1.5vh,15px);font-size:clamp(15px,2vh,19px);text-transform:uppercase;letter-spacing:3px;text-shadow:inherit;width:100%;margin-top:10px;border-radius:4px}
   .btn:hover,.btn.sel{background:var(--g);color:#04120a;text-shadow:none}
-  .status{min-height:20px;font-size:14px;margin-top:8px}
-  .machines{margin-top:10px;font-size:clamp(14px,1.8vh,18px);overflow:auto;max-height:22vh}
-  .machines .m{cursor:pointer;padding:5px 4px;display:flex;gap:10px;align-items:center}
+  .status{min-height:18px;font-size:14px;margin-top:8px}
+  .machines{margin-top:10px;font-size:clamp(14px,1.8vh,17px);overflow:auto;max-height:20vh}
+  .machines .m{cursor:pointer;padding:6px 4px;display:flex;gap:10px;align-items:center;border-radius:4px}
   .machines .m:hover,.machines .m.sel{background:rgba(57,255,122,.14)}
   .machines .m .nm{flex:1}.machines .m .cd{color:var(--gd)}.machines .m .rm{color:var(--gd)}
-  .legend{font-size:13px;line-height:1.7;color:var(--gd);margin-top:8px}
-  .foot{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;font-size:12px;color:var(--gd);margin-top:8px}
-  .barcode{height:34px;width:130px;opacity:.85;
+  .legend{font-size:12px;line-height:1.7;color:var(--gd);margin-top:8px}
+  .foot{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;font-size:11px;color:var(--gd);margin-top:8px}
+  .barcode{height:30px;width:120px;opacity:.8;
     background:repeating-linear-gradient(90deg, var(--g) 0 2px, transparent 2px 4px, var(--g) 4px 7px, transparent 7px 9px, var(--g) 9px 10px, transparent 10px 14px)}
-  @media (max-height:560px){ .legend,.foot{display:none} h1.title{font-size:46px} }
-  /* luz da borda */
+  @media (max-height:600px){ .legend,.foot{display:none} }
   #loader{position:fixed;inset:0;pointer-events:none;z-index:90;opacity:0;transition:opacity .3s}
   #loader.on{opacity:1}
-  #loader rect{fill:none;stroke:var(--g);stroke-width:4;stroke-linecap:round;stroke-dasharray:300 5000;filter:drop-shadow(0 0 10px var(--g));animation:run .95s linear infinite}
+  #loader rect{fill:none;stroke:var(--g);stroke-width:4;stroke-linecap:round;stroke-dasharray:300 5000;filter:drop-shadow(0 0 10px var(--g));animation:run 1s linear infinite}
   @keyframes run{to{stroke-dashoffset:-5300}}
-  /* overlays */
-  .ov{position:fixed;inset:0;z-index:95;background:rgba(2,8,4,.82);display:none;align-items:center;justify-content:center;padding:20px}
+  .ov{position:fixed;inset:0;z-index:95;background:rgba(2,8,4,.85);display:none;align-items:center;justify-content:center;padding:20px}
   .ov.on{display:flex}
-  .panel{border:2px solid var(--g);border-radius:8px;background:#050d08;max-width:420px;width:100%;padding:22px;box-shadow:0 0 24px rgba(57,255,122,.3)}
-  .panel h2{font-family:"VT323";font-size:34px;margin:0 0 14px}
+  .panel{border:2px solid var(--g);border-radius:10px;background:#050d08;max-width:430px;width:100%;padding:22px;box-shadow:0 0 24px rgba(57,255,122,.25)}
+  .panel h2{font-family:"VT323";font-size:32px;margin:0 0 14px}
   .panel label{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--gd);cursor:pointer}
-  .panel input[type=text],.panel input[type=password],.panel input[type=email]{width:100%;background:#071209;border:1px solid var(--gd);color:var(--g);font-family:inherit;padding:10px;margin:6px 0;font-size:16px;outline:none}
+  .panel input{width:100%;background:#071209;border:1px solid var(--gd);color:var(--g);font-family:inherit;padding:11px;margin:6px 0;font-size:16px;outline:none;border-radius:4px}
   .sw{border:1px solid var(--g);border-radius:12px;width:44px;height:22px;position:relative}
   .sw b{position:absolute;top:2px;left:2px;width:16px;height:16px;background:var(--gd);border-radius:50%;transition:.15s}
   .sw.on b{left:24px;background:var(--g)}
   .note{font-size:12px;color:var(--gd);margin-top:10px}
   /* sessao */
-  #session{position:fixed;inset:0;background:#040a06;display:none;flex-direction:column;z-index:30}
-  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border-bottom:2px solid var(--gd);font-size:14px}
-  .bar .k{background:transparent;border:1px solid var(--gd);color:var(--g);font-family:inherit;cursor:pointer;padding:4px 8px;text-transform:uppercase;letter-spacing:1px;font-size:12px}
+  #session{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:30}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:7px 10px;background:#050d08;border-bottom:1px solid var(--gd);font-size:13px}
+  .bar .k{background:transparent;border:1px solid var(--gd);color:var(--g);font-family:inherit;cursor:pointer;padding:4px 9px;text-transform:uppercase;letter-spacing:1px;font-size:11px;border-radius:4px}
   .bar .k:hover{background:var(--g);color:#04120a}
-  .bar select{background:#061108;border:1px solid var(--gd);color:var(--g);font-family:inherit;padding:4px;font-size:12px}
-  #screen{touch-action:none;outline:none;background:#000;max-width:100%;max-height:100%}
-  .stage{flex:1;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden;position:relative}
-  #filePanel{position:fixed;top:0;right:0;height:100%;width:320px;background:#050d08;border-left:2px solid var(--gd);z-index:40;display:none;flex-direction:column}
-  #filePanel .ph{padding:12px;border-bottom:2px solid var(--gd);display:flex;align-items:center;gap:8px}
-  #dropzone{border:2px dashed var(--gd);border-radius:6px;height:110px;display:flex;align-items:center;justify-content:center;color:var(--gd);font-size:14px;text-align:center;margin:12px}
+  .bar select{background:#061108;border:1px solid var(--gd);color:var(--g);font-family:inherit;padding:4px;font-size:11px;border-radius:4px}
+  .stage{flex:1;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden;position:relative;min-height:0}
+  #screen{outline:none;background:#000;max-width:100%;max-height:100%}
+  body.touch #screen{pointer-events:none}
+  /* painel mobile (trackpad) */
+  #mpad{display:none;background:#050d08;border-top:1px solid var(--gd);padding:8px;gap:8px;flex-direction:column}
+  body.touch #mpad{display:flex}
+  .padrow{display:flex;gap:8px;height:30vh;min-height:150px}
+  #trackpad{flex:1;border:1px solid var(--gd);border-radius:10px;background:rgba(57,255,122,.04);
+    display:flex;align-items:center;justify-content:center;text-align:center;color:var(--gd);font-size:12px;
+    touch-action:none;user-select:none;-webkit-user-select:none;padding:0 12px}
+  #trackpad:active{background:rgba(57,255,122,.1)}
+  #scrollstrip{width:46px;border:1px solid var(--gd);border-radius:10px;background:rgba(57,255,122,.04);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;touch-action:none;user-select:none}
+  #scrollstrip i{width:20px;height:2px;background:var(--gd);border-radius:2px;display:block}
+  .mbtns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+  .mbtns button{background:transparent;border:1px solid var(--gd);color:var(--g);font-family:inherit;font-size:12px;padding:8px 12px;border-radius:6px;cursor:pointer}
+  .mbtns button.pri{background:var(--g);color:#04120a}
+  #mkbInput{position:absolute;opacity:0;pointer-events:none}
+  #filePanel{position:fixed;top:0;right:0;height:100%;width:320px;max-width:85vw;background:#050d08;border-left:1px solid var(--gd);z-index:40;display:none;flex-direction:column}
+  #filePanel .ph{padding:12px;border-bottom:1px solid var(--gd);display:flex;align-items:center;gap:8px}
+  #dropzone{border:2px dashed var(--gd);border-radius:8px;height:100px;display:flex;align-items:center;justify-content:center;color:var(--gd);font-size:13px;text-align:center;margin:12px}
   #dropzone.drag{border-color:var(--g);background:rgba(57,255,122,.08)}
-  #fileList{flex:1;overflow:auto;padding:4px 8px;font-size:14px}
+  #fileList{flex:1;overflow:auto;padding:4px 8px;font-size:13px}
   #fileList .row{padding:6px 4px;cursor:pointer;display:flex;gap:8px}
   #fileList .row:hover{background:rgba(57,255,122,.12)}
 </style>
@@ -103,7 +120,6 @@
         <span id="btnGear" class="ic">&#9881;</span>
       </span>
     </div>
-
     <div class="mid">
       <div class="dashwrap"><span class="d">----------</span><span>ACESSO REMOTO</span><span class="d">----------</span></div>
       <h1 class="title">ORB</h1>
@@ -116,14 +132,11 @@
       <div id="gateStatus" class="status"></div>
       <button id="connectBtn" class="btn">CONECTAR &#9654;</button>
       <div id="saved" class="machines"></div>
-      <div class="legend">
-        <div>SELECIONAR : &#9650; &#9660;&nbsp;&nbsp;CONECTAR : ENTER&nbsp;&nbsp;MENU : G / L / I</div>
-      </div>
+      <div class="legend"><div>SELECIONAR : &#9650; &#9660;&nbsp;&nbsp;CONECTAR : ENTER&nbsp;&nbsp;MENU : G / L / I</div></div>
     </div>
-
     <div class="foot">
       <div style="display:flex;align-items:center;gap:10px">
-        <svg width="30" height="30" viewBox="0 0 34 34" fill="none" stroke="#1f8f45" stroke-width="1.3"><circle cx="17" cy="17" r="15"/><ellipse cx="17" cy="17" rx="7" ry="15"/><line x1="2" y1="17" x2="32" y2="17"/><line x1="4.5" y1="9" x2="29.5" y2="9"/><line x1="4.5" y1="25" x2="29.5" y2="25"/></svg>
+        <svg width="28" height="28" viewBox="0 0 34 34" fill="none" stroke="#1f8f45" stroke-width="1.3"><circle cx="17" cy="17" r="15"/><ellipse cx="17" cy="17" rx="7" ry="15"/><line x1="2" y1="17" x2="32" y2="17"/><line x1="4.5" y1="9" x2="29.5" y2="9"/><line x1="4.5" y1="25" x2="29.5" y2="25"/></svg>
         <span>PARA QUEM ESTA SE TORNANDO</span>
       </div>
       <div style="display:flex;align-items:center;gap:10px"><div class="barcode"></div><span>UWY&#183;ORB</span></div>
@@ -133,11 +146,13 @@
   <!-- CONFIG -->
   <div id="ovGear" class="ov"><div class="panel">
     <h2>CONFIGURACOES</h2>
-    <label data-k="sound">SOM DO TERMINAL <span id="sw-sound" class="sw"><b></b></span></label>
+    <label data-k="sound">SOM <span id="sw-sound" class="sw"><b></b></span></label>
     <label data-k="scan">LINHAS DE SCAN <span id="sw-scan" class="sw"><b></b></span></label>
-    <label data-k="crt">CURVATURA CRT <span id="sw-crt" class="sw"><b></b></span></label>
+    <label data-k="crt">BRILHO CRT <span id="sw-crt" class="sw"><b></b></span></label>
     <label data-k="type">EFEITO DE DIGITACAO <span id="sw-type" class="sw"><b></b></span></label>
-    <button class="btn ovClose" style="margin-top:16px">FECHAR</button>
+    <div style="margin-top:12px;font-size:13px">SENSIBILIDADE DO MOUSE</div>
+    <input id="sens" type="range" min="0.6" max="3" step="0.1" style="width:100%;accent-color:var(--g)">
+    <button class="btn ovClose" style="margin-top:14px">FECHAR</button>
   </div></div>
 
   <!-- LOGIN -->
@@ -149,42 +164,52 @@
     <input id="liPass" type="password" placeholder="senha">
     <button id="liEnter" class="btn" style="margin-top:8px">ENTRAR</button>
     <div id="liStatus" class="note"></div>
-    <div class="note">Login pela sua conta LINKY (mesma do UY/HubCash). Com conta você salva máquinas na nuvem e, como admin, acessa as máquinas de todos os usuários (igual ao Workspace). Backend em finalização — próxima etapa.</div>
+    <div class="note">Login pela conta LINKY (mesma do UY/HubCash). A conta salva suas máquinas na nuvem e permite acessá-las de qualquer lugar, sem limite de tempo. Sem conta, as máquinas ficam salvas só neste navegador. Backend em finalização.</div>
   </div></div>
 
-  <!-- INSTALAR / DOWNLOAD -->
+  <!-- INSTALAR -->
   <div id="ovDl" class="ov"><div class="panel">
     <h2>INSTALAR O ORB</h2>
     <div class="note" style="color:var(--g);font-size:14px">Instale o agente na máquina (cliente ou técnico). Ele mostra um código; use esse código aqui para acessar.</div>
-    <a id="dlClient" class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:14px">BAIXAR PARA WINDOWS</a>
+    <a id="dlWin" class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:14px">BAIXAR PARA WINDOWS</a>
     <a id="dlLinux" class="btn" style="display:block;text-align:center;text-decoration:none">BAIXAR PARA LINUX</a>
-    <div class="note">Os instaladores saem do build (GitHub Actions) como Release do repositório Delta-1/orb. Assim que a primeira Release for publicada, estes botões apontam direto para o .exe/.AppImage.</div>
     <button class="btn ovClose" style="margin-top:12px">FECHAR</button>
   </div></div>
 
   <!-- SESSAO -->
   <div id="session">
     <div class="bar">
-      <span style="color:var(--g);font-family:'VT323';font-size:22px">ORB</span>
+      <span style="color:var(--g);font-family:'VT323';font-size:20px">ORB</span>
       <span id="status">conectando...</span>
       <span style="flex:1"></span>
       <select id="monitor" title="Monitor"></select>
       <select id="quality" title="Qualidade">
-        <option value="auto" selected>AUTO (REDE)</option>
+        <option value="auto" selected>AUTO</option>
         <option value="ultra">ULTRA 4K</option><option value="alta">ALTA</option>
         <option value="media">MEDIA</option><option value="baixa">BAIXA</option>
         <option value="leve">LEVE</option><option value="game">JOGO 60FPS</option>
       </select>
       <button id="files" class="k">ARQUIVOS</button>
-      <button id="kb" class="k">TECLADO</button>
-      <button id="ctrlaltdel" class="k">CTRL+ALT+DEL</button>
-      <button id="full" class="k">TELA CHEIA</button>
       <button id="save" class="k">SALVAR</button>
-      <button id="hang" class="k" style="border-color:#ff4d6d;color:#ff6b84">ENCERRAR</button>
+      <button id="hang" class="k" style="border-color:#ff6b84;color:#ff6b84">ENCERRAR</button>
     </div>
     <div class="stage">
       <video id="screen" autoplay playsinline tabindex="0"></video>
-      <input id="hiddenInput" style="position:absolute;opacity:0;pointer-events:none" autocomplete="off">
+    </div>
+    <div id="mpad">
+      <div class="padrow">
+        <div id="trackpad">Deslize para mover o mouse · toque = clique · toque 2x e arraste = seleciona</div>
+        <div id="scrollstrip" title="Deslize para rolar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="mbtns">
+        <button id="mLeft" class="pri">● ESQUERDO</button>
+        <button id="mRight">● DIREITO</button>
+        <button id="mKb">⌨ TECLADO</button>
+        <button id="mFull">⛶ TELA CHEIA</button>
+        <button id="mHome">⊞ INICIO</button>
+        <button id="mTask">▤ TAREFAS</button>
+      </div>
+      <input id="mkbInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     </div>
   </div>
 
@@ -199,15 +224,17 @@
 <script>
 var SB_URL = "https://qaiqflcxfxygynumapyp.supabase.co";
 var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFhaXFmbGN4Znh5Z3ludW1hcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE1ODQ2NDMsImV4cCI6MjA5NzE2MDY0M30.pAViYST7ZWOVCcIVSGu6GbD005WgoTxQpwCj6iQTYKU";
-var DL_WIN = "https://github.com/Delta-1/orb/releases";
-var DL_LINUX = "https://github.com/Delta-1/orb/releases";
+var DL_WIN = "https://github.com/Delta-1/orb/releases/latest/download/OrbAcessoRemoto-Setup.exe";
+var DL_LINUX = "https://github.com/Delta-1/orb/releases/latest/download/OrbAcessoRemoto.AppImage";
 var ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
 
 var $ = function(id){ return document.getElementById(id); };
+var TOUCH = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+if (TOUCH) document.body.classList.add("touch");
 var supabase, channel, pc, control = null, filesCh = null, curCode = "";
 
-// ---------- efeitos: som + digitação + configs ----------
 var CFG = { sound: ls("sound",true), scan: ls("scan",true), crt: ls("crt",true), type: ls("type",true) };
+var mouseSens = parseFloat(localStorage.getItem("orb_sens") || "1.6");
 function ls(k,d){ var v = localStorage.getItem("orb_"+k); return v === null ? d : v === "1"; }
 function setCfg(k,v){ CFG[k]=v; localStorage.setItem("orb_"+k, v?"1":"0"); applyCfg(); }
 function applyCfg(){
@@ -215,15 +242,21 @@ function applyCfg(){
   document.body.classList.toggle("nocrt", !CFG.crt);
   ["sound","scan","crt","type"].forEach(function(k){ $("sw-"+k).classList.toggle("on", CFG[k]); });
 }
+// Sons suaves (sine com envelope) — nada de bipe estridente.
 var AC = null;
-function beep(f,d,v){ if(!CFG.sound) return; try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); var o=AC.createOscillator(), g=AC.createGain(); o.type="square"; o.frequency.value=f; g.gain.value=v||0.03; o.connect(g); g.connect(AC.destination); o.start(); g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime+(d||0.05)); o.stop(AC.currentTime+(d||0.05)); }catch(e){} }
-function typeTo(el,text){ if(!CFG.type){ el.textContent=text; return; } el.textContent=""; var i=0; (function t(){ if(i<text.length){ el.textContent+=text.charAt(i++); beep(1300,0.012,0.015); setTimeout(t,20);} })(); }
+function tone(f,d,v){ if(!CFG.sound) return; try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+  var o=AC.createOscillator(), g=AC.createGain(), n=AC.currentTime; o.type="sine"; o.frequency.value=f;
+  g.gain.setValueAtTime(0,n); g.gain.linearRampToValueAtTime(v||0.05,n+0.012); g.gain.exponentialRampToValueAtTime(0.0001,n+(d||0.13));
+  o.connect(g); g.connect(AC.destination); o.start(n); o.stop(n+(d||0.14)); }catch(e){} }
+function sfxClick(){ tone(520,0.07,0.04); }
+function sfxConnect(){ tone(587,0.12,0.05); setTimeout(function(){ tone(880,0.16,0.05); },110); }
+function sfxError(){ tone(180,0.22,0.05); }
+function typeTo(el,text){ if(!CFG.type){ el.textContent=text; return; } el.textContent=""; var i=0; (function t(){ if(i<text.length){ el.textContent+=text.charAt(i++); setTimeout(t,22);} })(); }
 function setStatus(t){ $("status").textContent = t; }
 function gstat(t){ typeTo($("gateStatus"), t); }
 function loader(on){ $("loader").classList.toggle("on", on); }
 function sig(p){ if (channel) channel.send({ type: "broadcast", event: "signal", payload: p }); }
 
-// ---------- máquinas salvas ----------
 function getMachines(){ try { return JSON.parse(localStorage.getItem("orb_machines") || "[]"); } catch(e){ return []; } }
 function saveMachines(m){ localStorage.setItem("orb_machines", JSON.stringify(m)); }
 function renderSaved(){
@@ -240,7 +273,6 @@ function renderSaved(){
   });
 }
 
-// ---------- navegação por teclado (menu) ----------
 var menu = [], sel = 0;
 function buildMenu(){
   menu = [{el:$("pbox"),act:function(){ $("code").focus(); }}, {el:$("connectBtn"),act:connect}];
@@ -248,7 +280,7 @@ function buildMenu(){
   if (sel >= menu.length) sel = 0; highlight();
 }
 function highlight(){ menu.forEach(function(it,i){ it.el.classList.toggle("sel", i===sel); }); }
-function moveSel(d){ sel=(sel+d+menu.length)%menu.length; highlight(); beep(600,0.02,0.02); var it=menu[sel]; if(it.el.id==="code"||it.el.id==="pbox") $("code").focus(); else $("code").blur(); }
+function moveSel(d){ sel=(sel+d+menu.length)%menu.length; highlight(); tone(440,0.03,0.025); var it=menu[sel]; if(it.el.id==="pbox") $("code").focus(); else $("code").blur(); }
 document.addEventListener("keydown", function(e){
   if (document.querySelector(".ov.on")) { if (e.key==="Escape") closeOv(); return; }
   if ($("session").style.display==="flex") return;
@@ -261,30 +293,30 @@ document.addEventListener("keydown", function(e){
   else if (e.key==="i"||e.key==="I"){ openOv("ovDl"); }
 });
 
-// ---------- overlays ----------
-function openOv(id){ $(id).classList.add("on"); beep(900,0.05,0.03); }
+function openOv(id){ $(id).classList.add("on"); sfxClick(); }
 function closeOv(){ [].forEach.call(document.querySelectorAll(".ov"), function(o){ o.classList.remove("on"); }); }
 $("btnGear").onclick=function(){ openOv("ovGear"); };
 $("btnLogin").onclick=function(){ openOv("ovLogin"); };
 $("btnDownload").onclick=function(){ openOv("ovDl"); };
 [].forEach.call(document.querySelectorAll(".ovClose"), function(b){ b.onclick=closeOv; });
 [].forEach.call(document.querySelectorAll(".ov"), function(o){ o.addEventListener("click", function(e){ if(e.target===o) closeOv(); }); });
-[].forEach.call(document.querySelectorAll("#ovGear label"), function(lb){ lb.onclick=function(){ var k=lb.dataset.k; setCfg(k, !CFG[k]); beep(1000,0.04,0.03); }; });
-$("dlClient").href=DL_WIN; $("dlLinux").href=DL_LINUX;
-$("liEnter").onclick=function(){ $("liStatus").textContent="Conta online em finalização — disponível em breve."; beep(500,0.1,0.03); };
-$("liLinky").onclick=function(){ $("liStatus").textContent="Login pelo LINKY em finalização — próxima etapa."; beep(1100,0.08,0.03); };
+[].forEach.call(document.querySelectorAll("#ovGear label"), function(lb){ lb.onclick=function(){ var k=lb.dataset.k; setCfg(k, !CFG[k]); sfxClick(); }; });
+$("sens").value = mouseSens; $("sens").oninput=function(e){ mouseSens=parseFloat(e.target.value); localStorage.setItem("orb_sens", mouseSens); };
+$("dlWin").href=DL_WIN; $("dlLinux").href=DL_LINUX;
+$("liEnter").onclick=function(){ $("liStatus").textContent="Conta online em finalização — disponível em breve."; sfxClick(); };
+$("liLinky").onclick=function(){ $("liStatus").textContent="Login pelo LINKY em finalização — próxima etapa."; sfxClick(); };
 
-$("code").addEventListener("keydown", function(e){ if (e.key==="Enter"){ e.stopPropagation(); connect(); } else if(/^[0-9]$/.test(e.key)) beep(1500,0.012,0.02); });
+$("code").addEventListener("keydown", function(e){ if (e.key==="Enter"){ e.stopPropagation(); connect(); } });
 $("connectBtn").onclick = connect;
 
 function connect(){
   var code = ($("code").value || "").split("").filter(function(c){ return c>="0"&&c<="9"; }).join("");
-  if (code.length < 6) { gstat("> CODIGO INVALIDO"); beep(300,0.12,0.04); return; }
-  curCode = code; gstat("> PROCURANDO USUARIO..."); loader(true); beep(800,0.08,0.03);
+  if (code.length < 6) { gstat("> CODIGO INVALIDO"); sfxError(); return; }
+  curCode = code; gstat("> PROCURANDO USUARIO..."); loader(true); sfxClick();
   supabase = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
 
   pc = new RTCPeerConnection({ iceServers: ICE });
-  pc.ontrack = function(e){ $("screen").srcObject=e.streams[0]; showSession(); setStatus("AO VIVO"); loader(false); lowLatency(); startAdaptive(); beep(1200,0.15,0.04); };
+  pc.ontrack = function(e){ $("screen").srcObject=e.streams[0]; showSession(); setStatus("AO VIVO"); loader(false); lowLatency(); startAdaptive(); sfxConnect(); };
   pc.onicecandidate = function(e){ if (e.candidate) sig({ to:"agent", type:"ice", candidate:e.candidate }); };
   pc.ondatachannel = function(e){
     if (e.channel.label==="control") control=e.channel;
@@ -298,7 +330,7 @@ function connect(){
   channel = supabase.channel("orb-"+code, { config:{ broadcast:{ self:false } } });
   channel.on("broadcast", { event:"signal" }, async function(ev){
     var msg=ev.payload; if (msg.to!=="operator") return;
-    if (msg.type==="screens" && msg.list){ var sel2=$("monitor"); sel2.innerHTML=""; msg.list.forEach(function(s){ var o=document.createElement("option"); o.value=s.id; o.textContent=s.name; sel2.appendChild(o); }); }
+    if (msg.type==="screens" && msg.list){ var s2=$("monitor"); s2.innerHTML=""; msg.list.forEach(function(s){ var o=document.createElement("option"); o.value=s.id; o.textContent=s.name; s2.appendChild(o); }); }
     else if (msg.type==="offer" && msg.sdp){ gstat("> ESTABELECENDO CONEXAO..."); await pc.setRemoteDescription(msg.sdp); var a=await pc.createAnswer(); await pc.setLocalDescription(a); sig({ to:"agent", type:"answer", sdp:a }); }
     else if (msg.type==="ice" && msg.candidate){ try{ await pc.addIceCandidate(msg.candidate); }catch(_){} }
   }).subscribe(function(s){
@@ -321,41 +353,71 @@ function startAdaptive(){ if(adaptStarted) return; adaptStarted=true; setInterva
   }catch(_){} }, 2500); }
 function applyAuto(){ sig({ to:"agent", type:"set-quality", level:ADAPT[adaptIdx] }); setStatus("AO VIVO · "+ADAPT[adaptIdx].toUpperCase()); }
 
+// coordenadas absolutas (desktop) respeitando letterbox
 function norm(e){ var v=$("screen"), r=v.getBoundingClientRect(); var vw=v.videoWidth||r.width, vh=v.videoHeight||r.height;
   var scale=Math.min(r.width/vw, r.height/vh), dw=vw*scale, dh=vh*scale;
   var offX=r.left+(r.width-dw)/2, offY=r.top+(r.height-dh)/2;
-  var cx=(e.touches?e.touches[0].clientX:e.clientX), cy=(e.touches?e.touches[0].clientY:e.clientY);
-  return { x:Math.min(1,Math.max(0,(cx-offX)/dw)), y:Math.min(1,Math.max(0,(cy-offY)/dh)) }; }
+  return { x:Math.min(1,Math.max(0,(e.clientX-offX)/dw)), y:Math.min(1,Math.max(0,(e.clientY-offY)/dh)) }; }
 
 var lastMove=0, bound=false;
 function bindControls(){
   if (bound) return; bound=true; var v=$("screen");
-  v.addEventListener("mousemove", function(e){ var n=Date.now(); if(n-lastMove<16) return; lastMove=n; var p=norm(e); ctrlSend({kind:"move",x:p.x,y:p.y}); });
-  v.addEventListener("mousedown", function(e){ e.preventDefault(); v.focus(); var p=norm(e); ctrlSend({kind:"down",x:p.x,y:p.y,button:e.button}); });
-  v.addEventListener("mouseup", function(e){ e.preventDefault(); ctrlSend({kind:"up",button:e.button}); });
-  v.addEventListener("contextmenu", function(e){ e.preventDefault(); });
-  v.addEventListener("wheel", function(e){ e.preventDefault(); ctrlSend({kind:"scroll",dy:e.deltaY,amount:Math.max(1,Math.round(Math.abs(e.deltaY)/40))}); }, {passive:false});
-  var moved=false;
-  v.addEventListener("touchstart", function(e){ e.preventDefault(); moved=false; var p=norm(e); ctrlSend({kind:"move",x:p.x,y:p.y}); }, {passive:false});
-  v.addEventListener("touchmove", function(e){ e.preventDefault(); moved=true; var p=norm(e); ctrlSend({kind:"move",x:p.x,y:p.y}); }, {passive:false});
-  v.addEventListener("touchend", function(e){ e.preventDefault(); if(!moved) ctrlSend({kind:"click",button:0}); }, {passive:false});
-  v.addEventListener("keydown", function(e){ e.preventDefault(); ctrlSend({kind:"key",key:e.key,text:e.key.length===1?e.key:undefined,down:true}); });
-  v.addEventListener("keyup", function(e){ e.preventDefault(); ctrlSend({kind:"key",key:e.key,down:false}); });
-  var hi=$("hiddenInput"); $("kb").onclick=function(){ hi.focus(); };
-  hi.addEventListener("input", function(e){ var t=e.target.value; if(t){ ctrlSend({kind:"type",text:t}); e.target.value=""; } });
-  hi.addEventListener("keydown", function(e){ if(e.key==="Backspace") ctrlSend({kind:"combo",name:"backspace"}); if(e.key==="Enter") ctrlSend({kind:"combo",name:"enter"}); });
+  if (!TOUCH){
+    v.addEventListener("mousemove", function(e){ var n=Date.now(); if(n-lastMove<16) return; lastMove=n; var p=norm(e); ctrlSend({kind:"move",x:p.x,y:p.y}); });
+    v.addEventListener("mousedown", function(e){ e.preventDefault(); v.focus(); var p=norm(e); ctrlSend({kind:"down",x:p.x,y:p.y,button:e.button}); });
+    v.addEventListener("mouseup", function(e){ e.preventDefault(); ctrlSend({kind:"up",button:e.button}); });
+    v.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+    v.addEventListener("wheel", function(e){ e.preventDefault(); ctrlSend({kind:"scroll",dy:e.deltaY,amount:Math.max(1,Math.round(Math.abs(e.deltaY)/40))}); }, {passive:false});
+    v.setAttribute("tabindex","0");
+    v.addEventListener("keydown", function(e){ e.preventDefault(); ctrlSend({kind:"key",key:e.key,text:e.key.length===1?e.key:undefined,down:true}); });
+    v.addEventListener("keyup", function(e){ e.preventDefault(); ctrlSend({kind:"key",key:e.key,down:false}); });
+  } else {
+    bindTrackpad();
+  }
   $("monitor").onchange=function(e){ sig({to:"agent",type:"select-screen",sourceId:e.target.value}); };
   $("quality").onchange=function(e){ if(e.target.value!=="auto") sig({to:"agent",type:"set-quality",level:e.target.value}); };
-  $("ctrlaltdel").onclick=function(){ ctrlSend({kind:"combo",name:"taskmanager"}); };
-  $("full").onclick=function(){ var el=$("screen"); if(document.fullscreenElement) document.exitFullscreen(); else if(el.requestFullscreen) el.requestFullscreen(); };
   $("hang").onclick=function(){ try{ sig({to:"agent",type:"stop"}); }catch(_){} location.reload(); };
   $("save").onclick=function(){ var name=prompt("Nome da maquina:", "Maquina "+curCode); if(!name) return; var m=getMachines().filter(function(k){return k.code!==curCode;}); m.push({code:curCode,name:name}); saveMachines(m); setStatus("MAQUINA SALVA"); };
-  $("files").onclick=function(){ var p=$("filePanel"); p.style.display=p.style.display==="none"?"flex":"none"; if(p.style.display==="flex") fileList(""); };
+  $("files").onclick=function(){ var p=$("filePanel"); p.style.display=p.style.display==="flex"?"none":"flex"; if(p.style.display==="flex") fileList(""); };
   $("fileClose").onclick=function(){ $("filePanel").style.display="none"; };
   var dz=$("dropzone");
   dz.addEventListener("dragover", function(e){ e.preventDefault(); dz.classList.add("drag"); });
   dz.addEventListener("dragleave", function(){ dz.classList.remove("drag"); });
   dz.addEventListener("drop", function(e){ e.preventDefault(); dz.classList.remove("drag"); var fs=e.dataTransfer.files; for(var i=0;i<fs.length;i++) sendFile(fs[i]); });
+}
+
+// ===== Trackpad do celular (espelhado do Workspace): movimento relativo =====
+function bindTrackpad(){
+  var tp=$("trackpad"), last=null, origin=null, moved=false, lastTap=0, armDrag=false, dragging=false, startT=0;
+  tp.addEventListener("touchstart", function(e){ e.preventDefault(); var t=e.touches[0]; var now=Date.now();
+    armDrag = now-lastTap<350; dragging=false; moved=false; startT=now; last={x:t.clientX,y:t.clientY}; origin={x:t.clientX,y:t.clientY}; }, {passive:false});
+  tp.addEventListener("touchmove", function(e){ e.preventDefault(); if(!last) return; var t=e.touches[0];
+    var dx=t.clientX-last.x, dy=t.clientY-last.y;
+    if(origin && Math.hypot(t.clientX-origin.x, t.clientY-origin.y)>8) moved=true;
+    if(armDrag && !dragging && moved){ dragging=true; ctrlSend({kind:"down",button:0}); }
+    ctrlSend({kind:"move-rel", dx:dx*mouseSens, dy:dy*mouseSens}); last={x:t.clientX,y:t.clientY}; }, {passive:false});
+  tp.addEventListener("touchend", function(e){ e.preventDefault();
+    if(dragging){ ctrlSend({kind:"up",button:0}); dragging=false; lastTap=0; }
+    else if(!moved && Date.now()-startT<300){ ctrlSend({kind:"click",button:0}); lastTap=Date.now(); sfxClick(); }
+    else lastTap=0;
+    armDrag=false; last=null; }, {passive:false});
+
+  var ss=$("scrollstrip"), sy=null;
+  ss.addEventListener("touchstart", function(e){ e.preventDefault(); sy=e.touches[0].clientY; }, {passive:false});
+  ss.addEventListener("touchmove", function(e){ e.preventDefault(); if(sy==null) return; var y=e.touches[0].clientY, dy=y-sy;
+    if(Math.abs(dy)>=5){ ctrlSend({kind:"scroll", dy:dy, amount:Math.max(1,Math.round(Math.abs(dy)/6))}); sy=y; } }, {passive:false});
+  ss.addEventListener("touchend", function(){ sy=null; }, {passive:false});
+
+  $("mLeft").onclick=function(){ ctrlSend({kind:"click",button:0}); sfxClick(); };
+  $("mRight").onclick=function(){ ctrlSend({kind:"click",button:2}); sfxClick(); };
+  $("mFull").onclick=function(){ var el=$("session"); if(document.fullscreenElement) document.exitFullscreen(); else if(el.requestFullscreen) el.requestFullscreen(); };
+  $("mHome").onclick=function(){ ctrlSend({kind:"combo",name:"home"}); };
+  $("mTask").onclick=function(){ ctrlSend({kind:"combo",name:"taskmanager"}); };
+  var kb=$("mkbInput");
+  $("mKb").onclick=function(){ kb.focus(); sfxClick(); };
+  kb.addEventListener("input", function(e){ var t=e.target.value; if(t){ ctrlSend({kind:"type",text:t}); e.target.value=""; } });
+  kb.addEventListener("keydown", function(e){ var sp={Backspace:1,Enter:1,Tab:1,Escape:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1};
+    if(sp[e.key]){ e.preventDefault(); ctrlSend({kind:"key",key:e.key,down:true}); ctrlSend({kind:"key",key:e.key,down:false}); } });
 }
 
 var fileReq=0, pending={};
@@ -381,7 +443,6 @@ function sendFile(file){ var id="p"+(++fileReq), reader=new FileReader();
     for(var i=0;i<b64.length;i+=CH) fop({op:"put-chunk",id:id,data:b64.slice(i,i+CH)}); fop({op:"put-end",id:id}); setStatus("ENVIANDO "+file.name+"..."); };
   reader.readAsDataURL(file); }
 
-// init
 applyCfg(); renderSaved(); buildMenu();
 typeTo($("sub"), "// REMOTE DESKTOP · UWY");
 $("code").focus();
