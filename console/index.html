@@ -192,7 +192,7 @@ $("connectBtn").onclick = connect;
 $("code").addEventListener("keydown", function(e){ if (e.key === "Enter") connect(); });
 
 function connect(){
-  var code = ($("code").value || "").replace(/\\D/g, "");
+  var code = ($("code").value || "").split("").filter(function(c){ return c >= "0" && c <= "9"; }).join("");
   if (code.length < 6) { $("gateStatus").textContent = "> CODIGO INVALIDO"; return; }
   curCode = code;
   $("gateStatus").textContent = "> PROCURANDO USUARIO...";
