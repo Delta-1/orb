@@ -16,11 +16,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
 <style>
-  :root{ --g:#39ff7a; --gd:#1f8f45; --bg:#040a06; }
+  :root{ --g:#39ff7a; --gd:#1f8f45; --bg:#040a06; --glow:rgba(57,255,122,.35); }
   *{box-sizing:border-box}
   html,body{height:100%;margin:0}
   body{background:var(--bg);color:var(--g);font-family:"Share Tech Mono","Courier New",monospace;
-    text-shadow:0 0 5px rgba(57,255,122,.35);letter-spacing:1px;height:100dvh;overflow:hidden}
+    text-shadow:0 0 5px var(--glow);letter-spacing:1px;height:100dvh;overflow:hidden}
   #fx-scan{position:fixed;inset:0;pointer-events:none;z-index:80;
     background:repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 3px, rgba(0,0,0,.14) 3px, rgba(0,0,0,.14) 4px)}
   body.noscan #fx-scan{display:none}
@@ -78,9 +78,15 @@
   .bar .k{background:transparent;border:1px solid var(--gd);color:var(--g);font-family:inherit;cursor:pointer;padding:4px 9px;text-transform:uppercase;letter-spacing:1px;font-size:11px;border-radius:4px}
   .bar .k:hover{background:var(--g);color:#04120a}
   .bar select{background:#061108;border:1px solid var(--gd);color:var(--g);font-family:inherit;padding:4px;font-size:11px;border-radius:4px}
-  .stage{flex:1;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden;position:relative;min-height:0}
-  #screen{outline:none;background:#000;max-width:100%;max-height:100%}
+  .stage{flex:1;background:#000;overflow:hidden;position:relative;min-height:0}
+  #bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(32px) brightness(.4) saturate(1.3);transform:scale(1.25);z-index:0}
+  #screen{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;outline:none;z-index:1;transition:transform .05s linear;transform-origin:center center}
+  body.zoom #screen{transform:scale(2)}
   body.touch #screen{pointer-events:none}
+  .bar .icbtn{display:inline-flex;align-items:center;gap:5px}
+  .bar .icbtn svg{display:block;width:14px;height:14px}
+  .bar .seln{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--gd);border-radius:4px;padding:2px 6px}
+  .bar .seln select{border:0;padding:3px 2px}
   /* painel mobile (trackpad) */
   #mpad{display:none;background:#050d08;border-top:1px solid var(--gd);padding:8px;gap:8px;flex-direction:column}
   body.touch #mpad{display:flex}
@@ -150,6 +156,12 @@
     <label data-k="scan">LINHAS DE SCAN <span id="sw-scan" class="sw"><b></b></span></label>
     <label data-k="crt">BRILHO CRT <span id="sw-crt" class="sw"><b></b></span></label>
     <label data-k="type">EFEITO DE DIGITACAO <span id="sw-type" class="sw"><b></b></span></label>
+    <div style="margin-top:12px;font-size:13px">TEMA</div>
+    <div id="themes" style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+      <button class="btn thm" data-t="matrix" style="width:auto;margin:0;padding:8px 12px">MATRIX</button>
+      <button class="btn thm" data-t="amber" style="width:auto;margin:0;padding:8px 12px">ÂMBAR 80s</button>
+      <button class="btn thm" data-t="ice" style="width:auto;margin:0;padding:8px 12px">GELO</button>
+    </div>
     <div style="margin-top:12px;font-size:13px">SENSIBILIDADE DO MOUSE</div>
     <input id="sens" type="range" min="0.6" max="3" step="0.1" style="width:100%;accent-color:var(--g)">
     <button class="btn ovClose" style="margin-top:14px">FECHAR</button>
@@ -182,18 +194,20 @@
       <span style="color:var(--g);font-family:'VT323';font-size:20px">ORB</span>
       <span id="status">conectando...</span>
       <span style="flex:1"></span>
-      <select id="monitor" title="Monitor"></select>
-      <select id="quality" title="Qualidade">
+      <span class="seln" title="Monitor"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><select id="monitor"></select></span>
+      <span class="seln" title="Qualidade"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20v-3M10 20v-7M16 20v-11M22 20v-15"/></svg><select id="quality">
         <option value="auto" selected>AUTO</option>
         <option value="ultra">ULTRA 4K</option><option value="alta">ALTA</option>
         <option value="media">MEDIA</option><option value="baixa">BAIXA</option>
         <option value="leve">LEVE</option><option value="game">JOGO 60FPS</option>
-      </select>
-      <button id="files" class="k">ARQUIVOS</button>
-      <button id="save" class="k">SALVAR</button>
-      <button id="hang" class="k" style="border-color:#ff6b84;color:#ff6b84">ENCERRAR</button>
+      </select></span>
+      <button id="zoom" class="k icbtn" title="Zoom que segue o mouse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>ZOOM</button>
+      <button id="files" class="k icbtn" title="Arquivos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>ARQUIVOS</button>
+      <button id="save" class="k icbtn" title="Salvar máquina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4z"/></svg>SALVAR</button>
+      <button id="hang" class="k icbtn" style="border-color:#ff6b84;color:#ff6b84" title="Encerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>ENCERRAR</button>
     </div>
     <div class="stage">
+      <video id="bg" autoplay playsinline muted></video>
       <video id="screen" autoplay playsinline tabindex="0"></video>
     </div>
     <div id="mpad">
@@ -208,6 +222,7 @@
         <button id="mFull">⛶ TELA CHEIA</button>
         <button id="mHome">⊞ INICIO</button>
         <button id="mTask">▤ TAREFAS</button>
+        <button id="mZoom">⊕ ZOOM</button>
       </div>
       <input id="mkbInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     </div>
@@ -235,6 +250,18 @@ var supabase, channel, pc, control = null, filesCh = null, curCode = "";
 
 var CFG = { sound: ls("sound",true), scan: ls("scan",true), crt: ls("crt",true), type: ls("type",true) };
 var mouseSens = parseFloat(localStorage.getItem("orb_sens") || "1.6");
+var zoomOn = false, vx = 0.5, vy = 0.5;
+var THEMES = {
+  matrix: { g:"#39ff7a", gd:"#1f8f45", bg:"#040a06", glow:"rgba(57,255,122,.35)" },
+  amber:  { g:"#ffb347", gd:"#9a5a12", bg:"#0a0600", glow:"rgba(255,179,71,.35)" },
+  ice:    { g:"#5fd7ff", gd:"#1f6f8f", bg:"#02070c", glow:"rgba(95,215,255,.35)" }
+};
+function applyTheme(t){ var th=THEMES[t]||THEMES.matrix; var r=document.documentElement.style;
+  r.setProperty("--g",th.g); r.setProperty("--gd",th.gd); r.setProperty("--bg",th.bg); r.setProperty("--glow",th.glow);
+  localStorage.setItem("orb_theme", THEMES[t]?t:"matrix"); }
+function toggleZoom(){ zoomOn=!zoomOn; document.body.classList.toggle("zoom",zoomOn);
+  if($("zoom")) $("zoom").classList.toggle("sel",zoomOn);
+  if(!zoomOn){ $("screen").style.transformOrigin="center center"; } sfxClick(); }
 function ls(k,d){ var v = localStorage.getItem("orb_"+k); return v === null ? d : v === "1"; }
 function setCfg(k,v){ CFG[k]=v; localStorage.setItem("orb_"+k, v?"1":"0"); applyCfg(); }
 function applyCfg(){
@@ -302,6 +329,7 @@ $("btnDownload").onclick=function(){ openOv("ovDl"); };
 [].forEach.call(document.querySelectorAll(".ov"), function(o){ o.addEventListener("click", function(e){ if(e.target===o) closeOv(); }); });
 [].forEach.call(document.querySelectorAll("#ovGear label"), function(lb){ lb.onclick=function(){ var k=lb.dataset.k; setCfg(k, !CFG[k]); sfxClick(); }; });
 $("sens").value = mouseSens; $("sens").oninput=function(e){ mouseSens=parseFloat(e.target.value); localStorage.setItem("orb_sens", mouseSens); };
+[].forEach.call(document.querySelectorAll("#themes .thm"), function(b){ b.onclick=function(){ applyTheme(b.dataset.t); sfxClick(); }; });
 $("dlWin").href=DL_WIN; $("dlLinux").href=DL_LINUX;
 $("liEnter").onclick=function(){ $("liStatus").textContent="Conta online em finalização — disponível em breve."; sfxClick(); };
 $("liLinky").onclick=function(){ $("liStatus").textContent="Login pelo LINKY em finalização — próxima etapa."; sfxClick(); };
@@ -316,7 +344,7 @@ function connect(){
   supabase = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
 
   pc = new RTCPeerConnection({ iceServers: ICE });
-  pc.ontrack = function(e){ $("screen").srcObject=e.streams[0]; showSession(); setStatus("AO VIVO"); loader(false); lowLatency(); startAdaptive(); sfxConnect(); };
+  pc.ontrack = function(e){ $("screen").srcObject=e.streams[0]; $("bg").srcObject=e.streams[0]; showSession(); setStatus("AO VIVO"); loader(false); lowLatency(); startAdaptive(); sfxConnect(); };
   pc.onicecandidate = function(e){ if (e.candidate) sig({ to:"agent", type:"ice", candidate:e.candidate }); };
   pc.ondatachannel = function(e){
     if (e.channel.label==="control") control=e.channel;
@@ -354,7 +382,7 @@ function startAdaptive(){ if(adaptStarted) return; adaptStarted=true; setInterva
 function applyAuto(){ sig({ to:"agent", type:"set-quality", level:ADAPT[adaptIdx] }); setStatus("AO VIVO · "+ADAPT[adaptIdx].toUpperCase()); }
 
 // coordenadas absolutas (desktop) respeitando letterbox
-function norm(e){ var v=$("screen"), r=v.getBoundingClientRect(); var vw=v.videoWidth||r.width, vh=v.videoHeight||r.height;
+function norm(e){ var v=$("screen"), r=v.parentElement.getBoundingClientRect(); var vw=v.videoWidth||r.width, vh=v.videoHeight||r.height;
   var scale=Math.min(r.width/vw, r.height/vh), dw=vw*scale, dh=vh*scale;
   var offX=r.left+(r.width-dw)/2, offY=r.top+(r.height-dh)/2;
   return { x:Math.min(1,Math.max(0,(e.clientX-offX)/dw)), y:Math.min(1,Math.max(0,(e.clientY-offY)/dh)) }; }
@@ -363,7 +391,7 @@ var lastMove=0, bound=false;
 function bindControls(){
   if (bound) return; bound=true; var v=$("screen");
   if (!TOUCH){
-    v.addEventListener("mousemove", function(e){ var n=Date.now(); if(n-lastMove<16) return; lastMove=n; var p=norm(e); ctrlSend({kind:"move",x:p.x,y:p.y}); });
+    v.addEventListener("mousemove", function(e){ if(zoomOn){ var sr=v.parentElement.getBoundingClientRect(); v.style.transformOrigin=(e.clientX-sr.left)+"px "+(e.clientY-sr.top)+"px"; } var n=Date.now(); if(n-lastMove<16) return; lastMove=n; var p=norm(e); ctrlSend({kind:"move",x:p.x,y:p.y}); });
     v.addEventListener("mousedown", function(e){ e.preventDefault(); v.focus(); var p=norm(e); ctrlSend({kind:"down",x:p.x,y:p.y,button:e.button}); });
     v.addEventListener("mouseup", function(e){ e.preventDefault(); ctrlSend({kind:"up",button:e.button}); });
     v.addEventListener("contextmenu", function(e){ e.preventDefault(); });
@@ -377,6 +405,7 @@ function bindControls(){
   $("monitor").onchange=function(e){ sig({to:"agent",type:"select-screen",sourceId:e.target.value}); };
   $("quality").onchange=function(e){ if(e.target.value!=="auto") sig({to:"agent",type:"set-quality",level:e.target.value}); };
   $("hang").onclick=function(){ try{ sig({to:"agent",type:"stop"}); }catch(_){} location.reload(); };
+  if($("zoom")) $("zoom").onclick=toggleZoom;
   $("save").onclick=function(){ var name=prompt("Nome da maquina:", "Maquina "+curCode); if(!name) return; var m=getMachines().filter(function(k){return k.code!==curCode;}); m.push({code:curCode,name:name}); saveMachines(m); setStatus("MAQUINA SALVA"); };
   $("files").onclick=function(){ var p=$("filePanel"); p.style.display=p.style.display==="flex"?"none":"flex"; if(p.style.display==="flex") fileList(""); };
   $("fileClose").onclick=function(){ $("filePanel").style.display="none"; };
@@ -395,6 +424,7 @@ function bindTrackpad(){
     var dx=t.clientX-last.x, dy=t.clientY-last.y;
     if(origin && Math.hypot(t.clientX-origin.x, t.clientY-origin.y)>8) moved=true;
     if(armDrag && !dragging && moved){ dragging=true; ctrlSend({kind:"down",button:0}); }
+    if(zoomOn){ var sc=$("screen"); vx=Math.min(1,Math.max(0,vx+(dx*mouseSens)/(sc.clientWidth||1))); vy=Math.min(1,Math.max(0,vy+(dy*mouseSens)/(sc.clientHeight||1))); sc.style.transformOrigin=(vx*100)+"% "+(vy*100)+"%"; }
     ctrlSend({kind:"move-rel", dx:dx*mouseSens, dy:dy*mouseSens}); last={x:t.clientX,y:t.clientY}; }, {passive:false});
   tp.addEventListener("touchend", function(e){ e.preventDefault();
     if(dragging){ ctrlSend({kind:"up",button:0}); dragging=false; lastTap=0; }
@@ -413,6 +443,7 @@ function bindTrackpad(){
   $("mFull").onclick=function(){ var el=$("session"); if(document.fullscreenElement) document.exitFullscreen(); else if(el.requestFullscreen) el.requestFullscreen(); };
   $("mHome").onclick=function(){ ctrlSend({kind:"combo",name:"home"}); };
   $("mTask").onclick=function(){ ctrlSend({kind:"combo",name:"taskmanager"}); };
+  $("mZoom").onclick=toggleZoom;
   var kb=$("mkbInput");
   $("mKb").onclick=function(){ kb.focus(); sfxClick(); };
   kb.addEventListener("input", function(e){ var t=e.target.value; if(t){ ctrlSend({kind:"type",text:t}); e.target.value=""; } });
@@ -443,6 +474,7 @@ function sendFile(file){ var id="p"+(++fileReq), reader=new FileReader();
     for(var i=0;i<b64.length;i+=CH) fop({op:"put-chunk",id:id,data:b64.slice(i,i+CH)}); fop({op:"put-end",id:id}); setStatus("ENVIANDO "+file.name+"..."); };
   reader.readAsDataURL(file); }
 
+applyTheme(localStorage.getItem("orb_theme")||"matrix");
 applyCfg(); renderSaved(); buildMenu();
 typeTo($("sub"), "// REMOTE DESKTOP · UWY");
 $("code").focus();
