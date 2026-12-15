@@ -21,13 +21,6 @@
   html,body{height:100%;margin:0}
   body{background:var(--bg);color:var(--g);font-family:"Share Tech Mono","Courier New",monospace;
     text-shadow:0 0 5px var(--glow);letter-spacing:1px;height:100dvh;overflow:hidden}
-  #fx-scan{position:fixed;inset:0;pointer-events:none;z-index:80;
-    background:repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 3px, rgba(0,0,0,.14) 3px, rgba(0,0,0,.14) 4px)}
-  body.noscan #fx-scan{display:none}
-  #fx-crt{position:fixed;inset:0;pointer-events:none;z-index:85;
-    background:radial-gradient(ellipse 100% 100% at center, rgba(0,0,0,0) 62%, rgba(0,0,0,.65) 100%);
-    box-shadow:inset 0 0 100px rgba(0,0,0,.8), inset 0 0 36px rgba(57,255,122,.06);border-radius:16px}
-  body.nocrt #fx-crt{display:none}
   .screen{height:100dvh;display:flex;flex-direction:column;padding:14px 18px}
   .hud{display:flex;justify-content:space-between;align-items:center;font-size:14px}
   .hud .ic{cursor:pointer;border:1px solid var(--gd);border-radius:6px;padding:5px 9px;margin-left:6px;color:var(--g)}
@@ -58,10 +51,10 @@
   .barcode{height:30px;width:120px;opacity:.8;
     background:repeating-linear-gradient(90deg, var(--g) 0 2px, transparent 2px 4px, var(--g) 4px 7px, transparent 7px 9px, var(--g) 9px 10px, transparent 10px 14px)}
   @media (max-height:600px){ .legend,.foot{display:none} }
-  #loader{position:fixed;inset:0;pointer-events:none;z-index:90;opacity:0;transition:opacity .3s}
+  #loader{position:fixed;inset:3px;pointer-events:none;z-index:90;opacity:0;transition:opacity .3s}
   #loader.on{opacity:1}
-  #loader rect{fill:none;stroke:var(--g);stroke-width:4;stroke-linecap:round;stroke-dasharray:300 5000;filter:drop-shadow(0 0 10px var(--g));animation:run 1s linear infinite}
-  @keyframes run{to{stroke-dashoffset:-5300}}
+  #loader rect{fill:none;stroke:var(--g);stroke-width:4;stroke-linecap:round;stroke-dasharray:22 26;filter:drop-shadow(0 0 8px var(--g));animation:run 14s linear infinite}
+  @keyframes run{to{stroke-dashoffset:-2400}}
   .ov{position:fixed;inset:0;z-index:95;background:rgba(2,8,4,.85);display:none;align-items:center;justify-content:center;padding:20px}
   .ov.on{display:flex}
   .panel{border:2px solid var(--g);border-radius:10px;background:#050d08;max-width:430px;width:100%;padding:22px;box-shadow:0 0 24px rgba(57,255,122,.25)}
@@ -83,7 +76,13 @@
   #screen{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;outline:none;z-index:1;transition:transform .05s linear;transform-origin:center center}
   body.touch #bg{display:block}
   body.touch #screen{object-fit:contain}
-  body.zoom #screen{transform:scale(2)}
+  body.zoom #screen{transform:scale(var(--zoom,2))}
+  #zoomctl{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:96;
+    align-items:center;gap:10px;background:rgba(4,10,6,.82);border:1px solid var(--gd);border-radius:999px;padding:6px 8px;backdrop-filter:blur(4px)}
+  body.zoom #zoomctl{display:flex}
+  #zoomctl button{width:34px;height:34px;border-radius:50%;border:1px solid var(--gd);background:transparent;color:var(--g);font-size:20px;line-height:1;cursor:pointer;font-family:inherit}
+  #zoomctl button:active{background:var(--g);color:#04120a}
+  #zmVal{min-width:46px;text-align:center;font-size:14px;color:var(--g)}
   body.touch #screen{pointer-events:none}
   .bar .icbtn{display:inline-flex;align-items:center;gap:5px}
   .bar .icbtn svg{display:block;width:14px;height:14px}
@@ -114,9 +113,8 @@
 </style>
 </head>
 <body>
-  <div id="fx-scan"></div>
-  <div id="fx-crt"></div>
-  <svg id="loader"><rect x="3" y="3" rx="12" ry="12" width="calc(100% - 6px)" height="calc(100% - 6px)"></rect></svg>
+  <svg id="loader"><rect x="0" y="0" rx="12" ry="12" width="100%" height="100%"></rect></svg>
+  <div id="zoomctl"><button id="zmMinus" type="button">−</button><span id="zmVal">2.0×</span><button id="zmPlus" type="button">+</button></div>
 
   <!-- GATE -->
   <div id="gate" class="screen">
@@ -155,8 +153,6 @@
   <div id="ovGear" class="ov"><div class="panel">
     <h2>CONFIGURACOES</h2>
     <label data-k="sound">SOM <span id="sw-sound" class="sw"><b></b></span></label>
-    <label data-k="scan">LINHAS DE SCAN <span id="sw-scan" class="sw"><b></b></span></label>
-    <label data-k="crt">BRILHO CRT <span id="sw-crt" class="sw"><b></b></span></label>
     <label data-k="type">EFEITO DE DIGITACAO <span id="sw-type" class="sw"><b></b></span></label>
     <div style="margin-top:12px;font-size:13px">TEMA</div>
     <div id="themes" style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
@@ -250,9 +246,16 @@ var TOUCH = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
 if (TOUCH) document.body.classList.add("touch");
 var supabase, channel, pc, control = null, filesCh = null, curCode = "";
 
-var CFG = { sound: ls("sound",true), scan: ls("scan",true), crt: ls("crt",true), type: ls("type",true) };
+var CFG = { sound: ls("sound",true), type: ls("type",true) };
 var mouseSens = parseFloat(localStorage.getItem("orb_sens") || "1.6");
 var zoomOn = false, vx = 0.5, vy = 0.5;
+var zoomLevel = parseFloat(localStorage.getItem("orb_zoom") || "2");
+function setZoom(z){ zoomLevel = Math.max(1.5, Math.min(4, Math.round(z*4)/4));
+  document.documentElement.style.setProperty("--zoom", zoomLevel);
+  localStorage.setItem("orb_zoom", zoomLevel);
+  if($("zmVal")) $("zmVal").textContent = zoomLevel.toFixed(1)+"×"; }
+function haptic(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} }
+function tapfx(){ if(TOUCH) haptic(12); else sfxClick(); }
 var THEMES = {
   matrix: { g:"#39ff7a", gd:"#1f8f45", bg:"#040a06", glow:"rgba(57,255,122,.35)" },
   amber:  { g:"#ffb347", gd:"#9a5a12", bg:"#0a0600", glow:"rgba(255,179,71,.35)" },
@@ -263,13 +266,11 @@ function applyTheme(t){ var th=THEMES[t]||THEMES.matrix; var r=document.document
   localStorage.setItem("orb_theme", THEMES[t]?t:"matrix"); }
 function toggleZoom(){ zoomOn=!zoomOn; document.body.classList.toggle("zoom",zoomOn);
   if($("zoom")) $("zoom").classList.toggle("sel",zoomOn);
-  if(!zoomOn){ $("screen").style.transformOrigin="center center"; } sfxClick(); }
+  if(!zoomOn){ $("screen").style.transformOrigin="center center"; } tapfx(); }
 function ls(k,d){ var v = localStorage.getItem("orb_"+k); return v === null ? d : v === "1"; }
 function setCfg(k,v){ CFG[k]=v; localStorage.setItem("orb_"+k, v?"1":"0"); applyCfg(); }
 function applyCfg(){
-  document.body.classList.toggle("noscan", !CFG.scan);
-  document.body.classList.toggle("nocrt", !CFG.crt);
-  ["sound","scan","crt","type"].forEach(function(k){ $("sw-"+k).classList.toggle("on", CFG[k]); });
+  ["sound","type"].forEach(function(k){ $("sw-"+k).classList.toggle("on", CFG[k]); });
 }
 // Sons suaves (sine com envelope) — nada de bipe estridente.
 var AC = null;
@@ -332,6 +333,9 @@ $("btnDownload").onclick=function(){ openOv("ovDl"); };
 [].forEach.call(document.querySelectorAll("#ovGear label"), function(lb){ lb.onclick=function(){ var k=lb.dataset.k; setCfg(k, !CFG[k]); sfxClick(); }; });
 $("sens").value = mouseSens; $("sens").oninput=function(e){ mouseSens=parseFloat(e.target.value); localStorage.setItem("orb_sens", mouseSens); };
 [].forEach.call(document.querySelectorAll("#themes .thm"), function(b){ b.onclick=function(){ applyTheme(b.dataset.t); sfxClick(); }; });
+if($("zmMinus")) $("zmMinus").onclick=function(){ setZoom(zoomLevel-0.25); tapfx(); };
+if($("zmPlus")) $("zmPlus").onclick=function(){ setZoom(zoomLevel+0.25); tapfx(); };
+setZoom(zoomLevel);
 $("dlWin").href=DL_WIN; $("dlLinux").href=DL_LINUX;
 $("liEnter").onclick=function(){ $("liStatus").textContent="Conta online em finalização — disponível em breve."; sfxClick(); };
 $("liLinky").onclick=function(){ $("liStatus").textContent="Login pelo LINKY em finalização — próxima etapa."; sfxClick(); };
@@ -430,24 +434,24 @@ function bindTrackpad(){
     ctrlSend({kind:"move-rel", dx:dx*mouseSens, dy:dy*mouseSens}); last={x:t.clientX,y:t.clientY}; }, {passive:false});
   tp.addEventListener("touchend", function(e){ e.preventDefault();
     if(dragging){ ctrlSend({kind:"up",button:0}); dragging=false; lastTap=0; }
-    else if(!moved && Date.now()-startT<300){ ctrlSend({kind:"click",button:0}); lastTap=Date.now(); sfxClick(); }
+    else if(!moved && Date.now()-startT<300){ ctrlSend({kind:"click",button:0}); lastTap=Date.now(); haptic(14); }
     else lastTap=0;
     armDrag=false; last=null; }, {passive:false});
 
   var ss=$("scrollstrip"), sy=null;
   ss.addEventListener("touchstart", function(e){ e.preventDefault(); sy=e.touches[0].clientY; }, {passive:false});
   ss.addEventListener("touchmove", function(e){ e.preventDefault(); if(sy==null) return; var y=e.touches[0].clientY, dy=y-sy;
-    if(Math.abs(dy)>=5){ ctrlSend({kind:"scroll", dy:dy, amount:Math.max(1,Math.round(Math.abs(dy)/6))}); sy=y; } }, {passive:false});
+    if(Math.abs(dy)>=5){ ctrlSend({kind:"scroll", dy:dy, amount:Math.max(1,Math.round(Math.abs(dy)/6))}); sy=y; haptic(5); } }, {passive:false});
   ss.addEventListener("touchend", function(){ sy=null; }, {passive:false});
 
-  $("mLeft").onclick=function(){ ctrlSend({kind:"click",button:0}); sfxClick(); };
-  $("mRight").onclick=function(){ ctrlSend({kind:"click",button:2}); sfxClick(); };
+  $("mLeft").onclick=function(){ ctrlSend({kind:"click",button:0}); haptic(14); };
+  $("mRight").onclick=function(){ ctrlSend({kind:"click",button:2}); haptic(14); };
   $("mFull").onclick=function(){ var el=$("session"); if(document.fullscreenElement) document.exitFullscreen(); else if(el.requestFullscreen) el.requestFullscreen(); };
   $("mHome").onclick=function(){ ctrlSend({kind:"combo",name:"home"}); };
   $("mTask").onclick=function(){ ctrlSend({kind:"combo",name:"taskmanager"}); };
   $("mZoom").onclick=toggleZoom;
   var kb=$("mkbInput");
-  $("mKb").onclick=function(){ kb.focus(); sfxClick(); };
+  $("mKb").onclick=function(){ kb.focus(); haptic(14); };
   kb.addEventListener("input", function(e){ var t=e.target.value; if(t){ ctrlSend({kind:"type",text:t}); e.target.value=""; } });
   kb.addEventListener("keydown", function(e){ var sp={Backspace:1,Enter:1,Tab:1,Escape:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1};
     if(sp[e.key]){ e.preventDefault(); ctrlSend({kind:"key",key:e.key,down:true}); ctrlSend({kind:"key",key:e.key,down:false}); } });

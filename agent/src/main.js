@@ -95,9 +95,14 @@ function mapKey(Key, name) {
 ipcMain.on("input", async (_e, ev) => {
   try {
     const { mouse, keyboard, Point, Button, Key } = await ensureNut();
-    const b = activeDisplay().bounds;
-    const absX = (nx) => Math.round(b.x + nx * b.width);
-    const absY = (ny) => Math.round(b.y + ny * b.height);
+    const disp = activeDisplay();
+    const b = disp.bounds;
+    // nut.js usa pixels FISICOS no Windows/Linux; Electron da bounds em pontos logicos (DIP).
+    // Sem aplicar o scaleFactor, com escala (125%/150%) o mouse so alcanca parte da tela.
+    const sf = (process.platform === "darwin") ? 1 : (disp.scaleFactor || 1);
+    const X0 = b.x * sf, Y0 = b.y * sf, W = b.width * sf, H = b.height * sf;
+    const absX = (nx) => Math.round(X0 + nx * W);
+    const absY = (ny) => Math.round(Y0 + ny * H);
     const glideTo = async (tx, ty) => {
       let cur; try { cur = await mouse.getPosition(); } catch { cur = { x: tx, y: ty }; }
       const dist = Math.hypot(tx - cur.x, ty - cur.y);
@@ -107,7 +112,7 @@ ipcMain.on("input", async (_e, ev) => {
     };
     if (ev.kind === "open-url") { const u = String(ev.url || ""); if (/^https?:\/\//i.test(u)) shell.openExternal(u); return; }
     if (ev.kind === "move") { if (ev.smooth) await glideTo(absX(ev.x), absY(ev.y)); else await mouse.setPosition(new Point(absX(ev.x), absY(ev.y))); }
-    else if (ev.kind === "move-rel") { const cur = await mouse.getPosition(); const g = 2.2; let nx = cur.x + (ev.dx || 0) * g, ny = cur.y + (ev.dy || 0) * g; nx = Math.max(b.x, Math.min(b.x + b.width - 1, nx)); ny = Math.max(b.y, Math.min(b.y + b.height - 1, ny)); await mouse.setPosition(new Point(Math.round(nx), Math.round(ny))); }
+    else if (ev.kind === "move-rel") { const cur = await mouse.getPosition(); const g = 2.2; let nx = cur.x + (ev.dx || 0) * g, ny = cur.y + (ev.dy || 0) * g; nx = Math.max(X0, Math.min(X0 + W - 1, nx)); ny = Math.max(Y0, Math.min(Y0 + H - 1, ny)); await mouse.setPosition(new Point(Math.round(nx), Math.round(ny))); }
     else if (ev.kind === "click") { await mouse.click(ev.button === 2 ? Button.RIGHT : Button.LEFT); }
     else if (ev.kind === "down") { if (ev.x != null && ev.y != null) await mouse.setPosition(new Point(absX(ev.x), absY(ev.y))); await mouse.pressButton(ev.button === 2 ? Button.RIGHT : Button.LEFT); }
     else if (ev.kind === "up") { await mouse.releaseButton(ev.button === 2 ? Button.RIGHT : Button.LEFT); }
