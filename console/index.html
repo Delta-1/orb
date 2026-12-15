@@ -129,6 +129,7 @@
     <div class="hud">
       <span>ORB 2026</span>
       <span>
+        <span id="btnDevices" class="ic" style="display:none">DISPOSITIVOS</span>
         <span id="btnLogin" class="ic">LOGIN</span>
         <span id="btnDownload" class="ic">INSTALAR</span>
         <span id="btnGear" class="ic">&#9881;</span>
@@ -192,7 +193,14 @@
     <input id="liPass" type="password" placeholder="senha">
     <button id="liEnter" class="btn" style="margin-top:8px">ENTRAR</button>
     <div id="liStatus" class="note"></div>
-    <div class="note">Login pela conta LINKY (mesma do UY/HubCash). A conta salva suas máquinas na nuvem e permite acessá-las de qualquer lugar, sem limite de tempo. Sem conta, as máquinas ficam salvas só neste navegador. Backend em finalização.</div>
+    <div class="note">A conta salva seus dispositivos na nuvem e permite acessá-los de qualquer lugar, sem limite de tempo. Sem conta, ficam salvos só neste navegador. Login pelo LINKY em breve.</div>
+  </div></div>
+
+  <!-- DISPOSITIVOS (nuvem, so logado) -->
+  <div id="ovDevices" class="ov"><div class="panel">
+    <h2>DISPOSITIVOS</h2>
+    <div class="note" id="devHint">Tudo que você já conectou, salvo na sua conta.</div>
+    <div id="devList" class="machines" style="margin-top:10px"></div>
   </div></div>
 
   <!-- INSTALAR -->
@@ -355,8 +363,57 @@ if($("zmMinus")) $("zmMinus").onclick=function(){ setZoom(zoomLevel-0.25); tapfx
 if($("zmPlus")) $("zmPlus").onclick=function(){ setZoom(zoomLevel+0.25); tapfx(); };
 setZoom(zoomLevel);
 $("dlWin").href=DL_WIN; $("dlLinux").href=DL_LINUX;
-$("liEnter").onclick=function(){ $("liStatus").textContent="Conta online em finalização — disponível em breve."; sfxClick(); };
-$("liLinky").onclick=function(){ $("liStatus").textContent="Login pelo LINKY em finalização — próxima etapa."; sfxClick(); };
+// ---- Conta (Supabase Auth) + dispositivos na nuvem ----
+var authClient = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ persistSession:true, autoRefreshToken:true, storageKey:"orb_auth" } });
+var user = null;
+function setAuthUI(u){ user = u || null;
+  $("btnDevices").style.display = user ? "" : "none";
+  $("btnLogin").textContent = user ? "SAIR" : "LOGIN"; }
+authClient.auth.getSession().then(function(r){ setAuthUI(r.data && r.data.session && r.data.session.user); });
+authClient.auth.onAuthStateChange(function(_e,s){ setAuthUI(s && s.user); });
+
+$("btnLogin").onclick=function(){ if(user){ authClient.auth.signOut(); closeOv(); gstat("> SESSAO ENCERRADA"); sfxClick(); } else { openOv("ovLogin"); } };
+$("btnDevices").onclick=function(){ openOv("ovDevices"); loadDevices(); };
+$("liLinky").onclick=function(){ $("liStatus").textContent="Login pelo LINKY em breve — por enquanto use email e senha."; sfxClick(); };
+$("liEnter").onclick=async function(){
+  var email=($("liEmail").value||"").trim(), pass=$("liPass").value||"";
+  if(!email || pass.length<6){ $("liStatus").textContent="Informe email e senha (6+ caracteres)."; return; }
+  $("liStatus").textContent="Entrando..."; sfxClick();
+  try{
+    var r=await authClient.auth.signInWithPassword({ email:email, password:pass });
+    if(r.error){
+      var s=await authClient.auth.signUp({ email:email, password:pass });
+      if(s.error){ $("liStatus").textContent=s.error.message; sfxError(); return; }
+      if(!s.data.session){ $("liStatus").textContent="Conta criada! Confirme pelo link no seu email para entrar."; return; }
+    }
+    $("liStatus").textContent="Conectado!"; sfxConnect(); setTimeout(closeOv,600);
+  }catch(err){ $("liStatus").textContent="Falha no login. Tente de novo."; sfxError(); }
+};
+async function loadDevices(){
+  if(!user){ $("devList").innerHTML="<div class='note'>Faça login para ver seus dispositivos.</div>"; return; }
+  $("devList").innerHTML="<div class='note'>Carregando...</div>";
+  try{ var r=await authClient.from("orb_devices").select("*").order("last_at",{ascending:false});
+    if(r.error) throw r.error; renderDevices(r.data||[]);
+  }catch(e){ $("devList").innerHTML="<div class='note'>Erro ao carregar dispositivos.</div>"; }
+}
+function renderDevices(list){
+  var box=$("devList"); box.innerHTML="";
+  if(!list.length){ box.innerHTML="<div class='note'>Nenhum dispositivo ainda. Conecte-se a um código e ele aparece aqui.</div>"; return; }
+  list.forEach(function(d){
+    var row=document.createElement("div"); row.className="m"; row.dataset.code=d.code;
+    row.innerHTML="<span>&#9654;</span><span class='nm'></span><span class='cd'></span>";
+    row.querySelector(".nm").textContent=d.name||("Maquina "+d.code);
+    row.querySelector(".cd").textContent=d.code;
+    row.onclick=function(){ $("code").value=d.code; closeOv(); connect(); };
+    var x=document.createElement("span"); x.className="rm"; x.textContent="[X]";
+    x.onclick=async function(ev){ ev.stopPropagation(); try{ await authClient.from("orb_devices").delete().eq("code",d.code); }catch(e){} loadDevices(); };
+    row.appendChild(x); box.appendChild(row);
+  });
+}
+async function rememberDevice(code,name){
+  if(!user) return; var row={ user_id:user.id, code:code, last_at:new Date().toISOString() }; if(name) row.name=name;
+  try{ await authClient.from("orb_devices").upsert(row,{ onConflict:"user_id,code" }); }catch(e){}
+}
 
 $("code").addEventListener("keydown", function(e){ if (e.key==="Enter"){ e.stopPropagation(); connect(); } });
 $("connectBtn").onclick = connect;
@@ -365,7 +422,8 @@ function connect(){
   var code = ($("code").value || "").split("").filter(function(c){ return c>="0"&&c<="9"; }).join("");
   if (code.length < 6) { gstat("> CODIGO INVALIDO"); sfxError(); return; }
   curCode = code; gstat("> PROCURANDO USUARIO..."); loader(true); sfxClick();
-  supabase = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
+  supabase = authClient || window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
+  rememberDevice(code);
 
   pc = new RTCPeerConnection({ iceServers: ICE });
   pc.ontrack = function(e){ $("screen").srcObject=e.streams[0]; $("bg").srcObject=e.streams[0]; showSession(); setStatus("AO VIVO"); loader(false); lowLatency(); startAdaptive(); sfxConnect(); };
@@ -430,7 +488,7 @@ function bindControls(){
   $("quality").onchange=function(e){ if(e.target.value!=="auto") sig({to:"agent",type:"set-quality",level:e.target.value}); };
   $("hang").onclick=function(){ try{ sig({to:"agent",type:"stop"}); }catch(_){} location.reload(); };
   if($("zoom")) $("zoom").onclick=toggleZoom;
-  $("save").onclick=function(){ var name=prompt("Nome da maquina:", "Maquina "+curCode); if(!name) return; var m=getMachines().filter(function(k){return k.code!==curCode;}); m.push({code:curCode,name:name}); saveMachines(m); setStatus("MAQUINA SALVA"); };
+  $("save").onclick=function(){ var name=prompt("Nome da maquina:", "Maquina "+curCode); if(!name) return; var m=getMachines().filter(function(k){return k.code!==curCode;}); m.push({code:curCode,name:name}); saveMachines(m); rememberDevice(curCode,name); setStatus(user?"MAQUINA SALVA (NA CONTA)":"MAQUINA SALVA"); };
   $("files").onclick=function(){ var p=$("filePanel"); p.style.display=p.style.display==="flex"?"none":"flex"; if(p.style.display==="flex") fileList(""); };
   $("fileClose").onclick=function(){ $("filePanel").style.display="none"; };
   var dz=$("dropzone");
