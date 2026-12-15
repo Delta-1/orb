@@ -96,7 +96,7 @@
   <!-- GATE -->
   <div id="gate" class="screen">
     <div class="hud">
-      <span>ORB 2020</span>
+      <span>ORB 2026</span>
       <span>
         <span id="btnLogin" class="ic">LOGIN</span>
         <span id="btnDownload" class="ic">INSTALAR</span>
@@ -143,11 +143,13 @@
   <!-- LOGIN -->
   <div id="ovLogin" class="ov"><div class="panel">
     <h2>LOGIN</h2>
+    <button id="liLinky" class="btn" style="border-color:#39ff7a">ENTRAR COM LINKY</button>
+    <div class="note" style="text-align:center">— ou com email —</div>
     <input id="liEmail" type="email" placeholder="email">
     <input id="liPass" type="password" placeholder="senha">
-    <button id="liEnter" class="btn" style="margin-top:12px">ENTRAR</button>
+    <button id="liEnter" class="btn" style="margin-top:8px">ENTRAR</button>
     <div id="liStatus" class="note"></div>
-    <div class="note">Com conta você salva máquinas na nuvem e, como admin, acessa as máquinas de todos os usuários (igual ao Workspace). Backend em finalização — próxima etapa.</div>
+    <div class="note">Login pela sua conta LINKY (mesma do UY/HubCash). Com conta você salva máquinas na nuvem e, como admin, acessa as máquinas de todos os usuários (igual ao Workspace). Backend em finalização — próxima etapa.</div>
   </div></div>
 
   <!-- INSTALAR / DOWNLOAD -->
@@ -270,6 +272,7 @@ $("btnDownload").onclick=function(){ openOv("ovDl"); };
 [].forEach.call(document.querySelectorAll("#ovGear label"), function(lb){ lb.onclick=function(){ var k=lb.dataset.k; setCfg(k, !CFG[k]); beep(1000,0.04,0.03); }; });
 $("dlClient").href=DL_WIN; $("dlLinux").href=DL_LINUX;
 $("liEnter").onclick=function(){ $("liStatus").textContent="Conta online em finalização — disponível em breve."; beep(500,0.1,0.03); };
+$("liLinky").onclick=function(){ $("liStatus").textContent="Login pelo LINKY em finalização — próxima etapa."; beep(1100,0.08,0.03); };
 
 $("code").addEventListener("keydown", function(e){ if (e.key==="Enter"){ e.stopPropagation(); connect(); } else if(/^[0-9]$/.test(e.key)) beep(1500,0.012,0.02); });
 $("connectBtn").onclick = connect;
