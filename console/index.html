@@ -13,6 +13,7 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -30,6 +31,13 @@
   .mid{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
   .dashwrap{display:flex;align-items:center;gap:12px;font-size:clamp(13px,2.2vw,22px)}
   .dashwrap .d{flex:1;overflow:hidden;white-space:nowrap;color:var(--gd)}
+  .mypanel{display:none;margin-top:18px;border:1px solid var(--gd);border-radius:12px;padding:14px;background:rgba(57,255,122,.03);text-align:left}
+  .mypanel.on{display:block}
+  .mpttl{font-size:11px;letter-spacing:1px;color:var(--gd);margin-bottom:10px;text-transform:uppercase}
+  .mprow{display:flex;align-items:center;gap:14px}
+  .myqr{width:104px;height:104px;border-radius:10px;background:#fff;padding:6px;cursor:pointer;flex:0 0 auto}
+  .mycode{font-size:clamp(26px,5vw,38px);font-weight:800;letter-spacing:2px;color:var(--g);cursor:pointer;line-height:1}
+  .myhint{font-size:11px;color:var(--gd);margin-top:8px}
   h1.title{font-family:"VT323",monospace;font-size:clamp(46px,12vh,110px);line-height:.85;margin:4px 0}
   .sub{font-size:clamp(12px,1.7vh,17px);color:var(--gd);min-height:18px}
   .promptbox{border:2px solid var(--gd);border-radius:6px;padding:clamp(8px,1.4vh,15px) 16px;display:flex;align-items:center;gap:10px;background:rgba(10,30,15,.3);margin-top:12px}
@@ -138,6 +146,16 @@
       <div id="gateStatus" class="status"></div>
       <button id="connectBtn" class="btn">CONECTAR &#9654;</button>
       <div id="saved" class="machines"></div>
+      <div id="mypanel" class="mypanel">
+        <div class="mpttl">Seu código — compartilhe para receber suporte</div>
+        <div class="mprow">
+          <img id="myqr" class="myqr" alt="QR" title="Toque para copiar o código">
+          <div>
+            <div id="mycode" class="mycode">—</div>
+            <div class="myhint">Toque no QR ou no código para copiar · o QR abre o site já com seu código</div>
+          </div>
+        </div>
+      </div>
       <div class="legend"><div>SELECIONAR : &#9650; &#9660;&nbsp;&nbsp;CONECTAR : ENTER&nbsp;&nbsp;MENU : G / L / I</div></div>
     </div>
     <div class="foot">
@@ -484,9 +502,22 @@ applyTheme(localStorage.getItem("orb_theme")||"matrix");
 applyCfg(); renderSaved(); buildMenu();
 typeTo($("sub"), "// REMOTE DESKTOP · UWY");
 $("code").focus();
-// Auto-conectar quando vier codigo no link (?code=XXXX ou ?c=XXXX) — usado pelo QR de compartilhamento.
-(function(){ try{ var q=new URLSearchParams(location.search); var c=(q.get("code")||q.get("c")||"").replace(/\D/g,"");
-  if(c.length>=6){ $("code").value=c; setTimeout(connect, 400); } }catch(e){} })();
+// Modo app (?app=1&mycode=XXXX): mostra o painel do proprio codigo + QR, sem auto-conectar.
+// Caso contrario, ?code=XXXX (link do QR) prefill + auto-conecta como operador.
+(function(){ try{ var q=new URLSearchParams(location.search);
+  var app=q.get("app")==="1", my=(q.get("mycode")||"").replace(/\D/g,"");
+  if(app && my.length>=6){
+    $("mycode").textContent = my.replace(/(\d{3})(?=\d)/g,"$1 ").trim();
+    $("mypanel").classList.add("on");
+    var share = location.origin + "/?code=" + my;
+    function cp(){ try{ navigator.clipboard.writeText(my); }catch(e){} var el=$("mycode"), p=el.textContent; el.textContent="COPIADO!"; sfxClick(); setTimeout(function(){ el.textContent=p; },1100); }
+    $("mycode").onclick=cp; $("myqr").onclick=cp;
+    if(window.QRCode && QRCode.toDataURL){ QRCode.toDataURL(share, {margin:1,width:208,color:{dark:"#04120a",light:"#ffffff"}}, function(e,u){ if(!e) $("myqr").src=u; }); }
+    return;
+  }
+  var c=(q.get("code")||q.get("c")||"").replace(/\D/g,"");
+  if(c.length>=6){ $("code").value=c; setTimeout(connect, 400); }
+}catch(e){} })();
 </script>
 </body>
 </html>

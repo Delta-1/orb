@@ -35,24 +35,37 @@ function loadBundledConfig() {
   return {};
 }
 
-let win = null, tray = null;
+let win = null, tray = null, hostWin = null, uiWin = null;
+const SITE = "https://orb.uwy.app";
 app.isQuitting = false;
 
 const TRAY_ICON_PNG = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAP0lEQVR42mNgGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKAAA67QAEwJ0F0kAAAAASUVORK5CYII=";
 function trayIcon() { try { const i = nativeImage.createFromDataURL("data:image/png;base64," + TRAY_ICON_PNG); return i.isEmpty() ? nativeImage.createEmpty() : i; } catch { return nativeImage.createEmpty(); } }
 
 function createWindow(payload, visible) {
-  win = new BrowserWindow({
-    width: 460, height: 560, show: visible, resizable: false,
-    title: "Orb — Acesso Remoto",
+  // Janela OCULTA = host (ser controlado): captura a tela e injeta mouse/teclado.
+  hostWin = new BrowserWindow({
+    show: false, width: 460, height: 300,
     webPreferences: { nodeIntegration: true, contextIsolation: false, backgroundThrottling: false },
   });
-  win.loadFile(path.join(__dirname, "index.html"));
-  win.webContents.on("did-finish-load", () => { if (win && !win.isDestroyed()) win.webContents.send("config", payload); });
-  win.on("close", (e) => { if (!app.isQuitting) { e.preventDefault(); if (win && !win.isDestroyed()) win.hide(); } });
-  win.on("closed", () => { win = null; });
+  hostWin.loadFile(path.join(__dirname, "index.html"));
+  hostWin.webContents.on("did-finish-load", () => { if (hostWin && !hostWin.isDestroyed()) hostWin.webContents.send("config", payload); });
+  hostWin.on("closed", () => { hostWin = null; });
+
+  // Janela VISIVEL = a MESMA tela do site (orb.uwy.app): operar outras maquinas
+  // + painel do proprio codigo/QR (quando ?app=1). Assim o app == site, dois sentidos.
+  const url = SITE + "/?app=1&mycode=" + encodeURIComponent(payload.accessCode);
+  uiWin = win = new BrowserWindow({
+    width: 1180, height: 760, show: visible, title: "Orb — Acesso Remoto",
+    backgroundColor: "#04120a",
+    webPreferences: { nodeIntegration: false, contextIsolation: true },
+  });
+  uiWin.setMenuBarVisibility(false);
+  uiWin.loadURL(url);
+  uiWin.on("close", (e) => { if (!app.isQuitting) { e.preventDefault(); if (uiWin && !uiWin.isDestroyed()) uiWin.hide(); } });
+  uiWin.on("closed", () => { uiWin = null; win = null; });
 }
-function showWindow() { if (win && !win.isDestroyed()) { win.show(); win.focus(); } }
+function showWindow() { if (uiWin && !uiWin.isDestroyed()) { uiWin.show(); uiWin.focus(); } }
 
 // ---- Captura de tela ----
 let activeDisplayId = null;

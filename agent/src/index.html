@@ -2,55 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>Orb — Acesso Remoto</title>
-<style>
-  :root{ --g:#34d399; --bg:#0b0f16; --card:#111826; --line:#1f2a3a; --mut:#8b97a7; }
-  *{ box-sizing:border-box; }
-  body { margin:0; font-family: system-ui, "Segoe UI", sans-serif; background:var(--bg); color:#e6edf3; height:100vh; display:flex; flex-direction:column; align-items:center; gap:14px; padding:18px 16px; overflow:hidden; }
-  .brand { font-size:20px; font-weight:800; margin-top:2px; }
-  .brand span { color:var(--g); }
-  .card { width:100%; max-width:400px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
-  .ttl { font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--mut); margin-bottom:10px; }
-  .row { display:flex; gap:8px; }
-  #remote { flex:1; background:#0b1220; border:1px solid var(--line); color:#e6edf3; border-radius:9px; padding:11px 12px; font-size:20px; letter-spacing:2px; outline:none; font-variant-numeric:tabular-nums; }
-  #remote:focus { border-color:var(--g); }
-  button { background:#1f6feb; color:#fff; border:0; border-radius:9px; padding:0 16px; font-size:14px; font-weight:600; cursor:pointer; }
-  button:hover { background:#388bfd; }
-  .mine { display:flex; align-items:center; gap:14px; }
-  #qr { width:96px; height:96px; border-radius:10px; background:#fff; padding:6px; cursor:pointer; flex:0 0 auto; }
-  .mine .info { min-width:0; }
-  #code { font-size:34px; font-weight:800; letter-spacing:2px; color:var(--g); font-variant-numeric:tabular-nums; cursor:pointer; line-height:1; }
-  .hint { font-size:11px; color:var(--mut); margin-top:6px; }
-  .copied { color:var(--g); }
-  .status { font-size:12px; color:var(--mut); text-align:center; padding:0 10px; }
-  .foot { font-size:11px; color:var(--mut); opacity:.75; text-align:center; margin-top:auto; }
-</style>
+<title>Orb — host</title>
 </head>
 <body>
-  <div class="brand">Orb <span>· Acesso Remoto</span></div>
-
-  <div class="card">
-    <div class="ttl">Controlar outra máquina</div>
-    <div class="row">
-      <input id="remote" inputmode="numeric" placeholder="código" maxlength="11" />
-      <button id="connect">Conectar</button>
-    </div>
-    <div id="connStatus" class="hint"></div>
-  </div>
-
-  <div class="card">
-    <div class="ttl">Seu código — compartilhe para receber suporte</div>
-    <div class="mine">
-      <img id="qr" alt="QR de acesso" title="Toque para copiar o código" />
-      <div class="info">
-        <div id="code">—</div>
-        <div class="hint">Toque no QR ou no código para copiar.<br>O QR abre o site já com seu código.</div>
-      </div>
-    </div>
-  </div>
-
-  <div id="status" class="status">Iniciando…</div>
-  <div class="foot">Pode fechar esta janela — o Orb continua na bandeja.</div>
+  <!-- Janela oculta: roda apenas a logica de host (captura + input). A interface visivel e a tela do site. -->
+  <div id="status"></div>
+  <div id="code"></div>
 <script>require("./renderer.js");</script>
 </body>
 </html>
