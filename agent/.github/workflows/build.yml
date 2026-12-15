@@ -1,0 +1,48 @@
+name: Build Orb Agent (.exe)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - "**"
+      - ".github/workflows/build.yml"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: Config pública
+        shell: bash
+        run: cp config.public.json config.json
+      - name: Instalar dependências
+        run: npm install
+      - name: Gerar instalador (.exe)
+        run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OrbAcessoRemoto-exe
+          path: dist/OrbAcessoRemoto-Setup.exe
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: Config pública
+        shell: bash
+        run: cp config.public.json config.json
+      - name: Instalar dependências
+        run: npm install
+      - name: Gerar AppImage
+        run: npm run dist:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OrbAcessoRemoto-linux
+          path: dist/*.AppImage
+          if-no-files-found: error

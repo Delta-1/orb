@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Orb · Acesso Remoto</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  html,body{height:100%;margin:0}
+  #screen{touch-action:none;outline:none;background:#000}
+  /* Luz verde correndo pela borda da tela (carregando) */
+  #loader{position:fixed;inset:0;pointer-events:none;z-index:50;opacity:0;transition:opacity .3s}
+  #loader.on{opacity:1}
+  #loader rect{fill:none;stroke:#34d399;stroke-width:4;stroke-linecap:round;
+    stroke-dasharray:260 4000;filter:drop-shadow(0 0 8px #34d399);
+    animation:run 1.1s linear infinite}
+  @keyframes run{to{stroke-dashoffset:-4260}}
+  .dropzone.drag{border-color:#34d399;background:rgba(52,211,153,.08)}
+</style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-full">
+
+  <!-- Luz da borda -->
+  <svg id="loader"><rect x="3" y="3" rx="14" ry="14" width="calc(100% - 6px)" height="calc(100% - 6px)"></rect></svg>
+
+  <!-- Entrada -->
+  <div id="gate" class="h-full flex flex-col items-center justify-center gap-6 px-6">
+    <div class="text-4xl font-extrabold tracking-tight">Orb <span class="text-emerald-400">Acesso Remoto</span></div>
+    <div class="w-full max-w-xl">
+      <div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded-2xl px-5 py-4 shadow-xl focus-within:border-emerald-500">
+        <span class="text-slate-500 text-2xl">⌕</span>
+        <input id="code" inputmode="numeric" placeholder="Digite o código da máquina"
+               class="flex-1 bg-transparent outline-none text-2xl font-mono tracking-widest text-center">
+      </div>
+      <p id="gateStatus" class="text-center text-slate-500 text-sm mt-3 h-5"></p>
+    </div>
+    <button id="connectBtn" class="bg-emerald-600 hover:bg-emerald-500 rounded-xl px-10 py-3 font-semibold text-lg">Conectar</button>
+
+    <!-- Máquinas salvas (sem conta, no proprio navegador) -->
+    <div id="saved" class="w-full max-w-xl mt-2"></div>
+    <p class="text-slate-600 text-xs">As máquinas salvas ficam só neste navegador. Conta online em breve.</p>
+  </div>
+
+  <!-- Sessão -->
+  <div id="session" style="display:none" class="h-full flex flex-col">
+    <div class="p-2 bg-slate-900 flex flex-wrap gap-2 items-center text-sm">
+      <span class="font-bold text-emerald-400">Orb</span>
+      <span id="status" class="text-slate-400">conectando…</span>
+      <span class="flex-1"></span>
+      <select id="monitor" class="bg-slate-800 rounded px-2 py-1 outline-none text-xs" title="Monitor"></select>
+      <select id="quality" class="bg-slate-800 rounded px-2 py-1 outline-none text-xs" title="Qualidade">
+        <option value="auto" selected>Auto (rede)</option>
+        <option value="ultra">Ultra 4K</option>
+        <option value="alta">Alta</option>
+        <option value="media">Média</option>
+        <option value="baixa">Baixa</option>
+        <option value="leve">Leve</option>
+        <option value="game">Jogo 60fps</option>
+      </select>
+      <button id="files" class="bg-slate-700 hover:bg-slate-600 rounded px-2 py-1" title="Arquivos">📁</button>
+      <button id="kb" class="bg-slate-700 hover:bg-slate-600 rounded px-2 py-1" title="Teclado">⌨️</button>
+      <button id="ctrlaltdel" class="bg-slate-700 hover:bg-slate-600 rounded px-2 py-1 text-xs">Ctrl+Alt+Del</button>
+      <button id="full" class="bg-slate-700 hover:bg-slate-600 rounded px-2 py-1" title="Tela cheia">⛶</button>
+      <button id="save" class="bg-sky-700 hover:bg-sky-600 rounded px-2 py-1 text-xs">Salvar máquina</button>
+      <button id="hang" class="bg-rose-600 hover:bg-rose-500 rounded px-3 py-1 font-semibold">Encerrar</button>
+    </div>
+    <div class="flex-1 relative bg-black flex items-center justify-center overflow-hidden">
+      <video id="screen" autoplay playsinline tabindex="0" class="max-w-full max-h-full"></video>
+      <input id="hiddenInput" class="absolute opacity-0 pointer-events-none" autocomplete="off">
+    </div>
+  </div>
+
+  <!-- Painel de arquivos -->
+  <div id="filePanel" style="display:none" class="fixed top-0 right-0 h-full w-80 bg-slate-900 border-l border-slate-700 z-40 flex flex-col">
+    <div class="p-3 flex items-center gap-2 border-b border-slate-700">
+      <span class="font-semibold">Arquivos</span><span class="flex-1"></span>
+      <button id="fileClose" class="text-slate-400 hover:text-white">✕</button>
+    </div>
+    <div class="p-3">
+      <div class="text-xs text-slate-400 mb-1">Enviar para a máquina</div>
+      <div id="dropzone" class="dropzone border-2 border-dashed border-slate-600 rounded-xl h-28 flex items-center justify-center text-slate-500 text-sm text-center px-3">arraste arquivos aqui</div>
+    </div>
+    <div class="px-3 text-xs text-slate-400">Arquivos da máquina</div>
+    <div id="fileList" class="flex-1 overflow-auto px-2 py-1 text-sm"></div>
+  </div>
+
+<script>
+var SB_URL = "https://qaiqflcxfxygynumapyp.supabase.co";
+var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFhaXFmbGN4Znh5Z3ludW1hcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE1ODQ2NDMsImV4cCI6MjA5NzE2MDY0M30.pAViYST7ZWOVCcIVSGu6GbD005WgoTxQpwCj6iQTYKU";
+var ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
+
+var $ = function(id){ return document.getElementById(id); };
+var supabase, channel, pc, control = null, filesCh = null, curCode = "";
+
+function setStatus(t){ $("status").textContent = t; }
+function loader(on){ $("loader").classList.toggle("on", on); }
+function sig(p){ if (channel) channel.send({ type: "broadcast", event: "signal", payload: p }); }
+
+// ---------- Máquinas salvas (localStorage) ----------
+function getMachines(){ try { return JSON.parse(localStorage.getItem("orb_machines") || "[]"); } catch(e){ return []; } }
+function saveMachines(m){ localStorage.setItem("orb_machines", JSON.stringify(m)); }
+function renderSaved(){
+  var box = $("saved"), list = getMachines();
+  box.innerHTML = "";
+  if (!list.length) return;
+  var t = document.createElement("div"); t.className = "text-slate-400 text-xs mb-2 text-center"; t.textContent = "Suas máquinas"; box.appendChild(t);
+  var wrap = document.createElement("div"); wrap.className = "flex flex-wrap gap-2 justify-center";
+  list.forEach(function(m){
+    var chip = document.createElement("div");
+    chip.className = "bg-slate-800 hover:bg-slate-700 rounded-lg px-3 py-2 text-sm flex items-center gap-2 cursor-pointer";
+    chip.innerHTML = "<span>🖥️</span><span>" + m.name + "</span><span class='text-slate-500 font-mono text-xs'>" + m.code + "</span>";
+    chip.onclick = function(){ $("code").value = m.code; connect(); };
+    var x = document.createElement("button"); x.textContent = "✕"; x.className = "text-slate-500 hover:text-rose-400 ml-1";
+    x.onclick = function(ev){ ev.stopPropagation(); saveMachines(getMachines().filter(function(k){ return k.code !== m.code; })); renderSaved(); };
+    chip.appendChild(x); wrap.appendChild(chip);
+  });
+  box.appendChild(wrap);
+}
+
+$("connectBtn").onclick = connect;
+$("code").addEventListener("keydown", function(e){ if (e.key === "Enter") connect(); });
+
+function connect(){
+  var code = ($("code").value || "").replace(/\D/g, "");
+  if (code.length < 6) { $("gateStatus").textContent = "Código inválido."; return; }
+  curCode = code;
+  $("gateStatus").textContent = "Procurando usuário…";
+  loader(true);
+  supabase = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
+
+  pc = new RTCPeerConnection({ iceServers: ICE });
+  pc.ontrack = function(e){ $("screen").srcObject = e.streams[0]; showSession(); setStatus("ao vivo"); loader(false); lowLatency(); startAdaptive(); };
+  pc.onicecandidate = function(e){ if (e.candidate) sig({ to: "agent", type: "ice", candidate: e.candidate }); };
+  pc.ondatachannel = function(e){
+    if (e.channel.label === "control") control = e.channel;
+    if (e.channel.label === "files") { filesCh = e.channel; filesCh.binaryType = "arraybuffer"; filesCh.onmessage = onFileMsg; }
+  };
+  pc.onconnectionstatechange = function(){
+    if (pc.connectionState === "connected") { setStatus("ao vivo"); loader(false); }
+    if (["failed","disconnected"].indexOf(pc.connectionState) >= 0) { setStatus("conexão perdida"); }
+  };
+
+  channel = supabase.channel("orb-" + code, { config: { broadcast: { self: false } } });
+  channel.on("broadcast", { event: "signal" }, async function(ev){
+    var msg = ev.payload; if (msg.to !== "operator") return;
+    if (msg.type === "screens" && msg.list) {
+      var sel = $("monitor"); sel.innerHTML = "";
+      msg.list.forEach(function(s){ var o = document.createElement("option"); o.value = s.id; o.textContent = s.name; sel.appendChild(o); });
+    } else if (msg.type === "offer" && msg.sdp) {
+      $("gateStatus").textContent = "Estabelecendo conexão…";
+      await pc.setRemoteDescription(msg.sdp);
+      var answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sig({ to: "agent", type: "answer", sdp: answer });
+    } else if (msg.type === "ice" && msg.candidate) {
+      try { await pc.addIceCandidate(msg.candidate); } catch(_){}
+    }
+  }).subscribe(function(s){
+    if (s === "SUBSCRIBED") { sig({ to: "agent", type: "connect" }); $("gateStatus").textContent = "Procurando usuário…"; }
+    if (s === "CHANNEL_ERROR") { $("gateStatus").textContent = "Erro de conexão."; loader(false); }
+  });
+
+  setTimeout(function(){ if (!$("screen").srcObject) { $("gateStatus").textContent = "Sem resposta. O app está aberto nesse computador? (mesma rede/VPN)"; loader(false); } }, 14000);
+}
+
+function showSession(){ $("gate").style.display = "none"; $("session").style.display = "flex"; bindControls(); }
+function lowLatency(){ try { pc.getReceivers().forEach(function(r){ if (r.track && r.track.kind === "video" && "playoutDelayHint" in r) r.playoutDelayHint = 0; }); } catch(_){} }
+function ctrlSend(o){ if (control && control.readyState === "open") control.send(JSON.stringify(o)); }
+
+// ---------- Qualidade automática (sobe/desce com a rede) ----------
+var ADAPT = ["leve","baixa","media","alta","ultra"];
+var adaptIdx = 3, lastBytes = 0, lastTs = 0, goodStreak = 0;
+function startAdaptive(){
+  setInterval(async function(){
+    if ($("quality").value !== "auto" || !pc) return;
+    try {
+      var stats = await pc.getStats(); var inbound = null;
+      stats.forEach(function(r){ if (r.type === "inbound-rtp" && r.kind === "video") inbound = r; });
+      if (!inbound) return;
+      var now = inbound.timestamp, bytes = inbound.bytesReceived || 0;
+      var kbps = lastTs ? ((bytes - lastBytes) * 8 / (now - lastTs)) : 0; // kb/s
+      lastBytes = bytes; lastTs = now;
+      var fps = inbound.framesPerSecond || 0;
+      var bad = (fps > 0 && fps < 12) || (inbound.packetsLost && inbound.jitter > 0.05);
+      if (bad) { goodStreak = 0; if (adaptIdx > 0) { adaptIdx--; applyAuto(); } }
+      else { goodStreak++; if (goodStreak >= 4 && adaptIdx < ADAPT.length - 1) { adaptIdx++; goodStreak = 0; applyAuto(); } }
+    } catch(_){}
+  }, 2500);
+}
+function applyAuto(){ sig({ to: "agent", type: "set-quality", level: ADAPT[adaptIdx] }); setStatus("ao vivo · " + ADAPT[adaptIdx]); }
+
+// ---------- Coordenadas ----------
+function norm(e){
+  var v = $("screen"), r = v.getBoundingClientRect();
+  var vw = v.videoWidth || r.width, vh = v.videoHeight || r.height;
+  var scale = Math.min(r.width / vw, r.height / vh);
+  var dw = vw * scale, dh = vh * scale;
+  var offX = r.left + (r.width - dw) / 2, offY = r.top + (r.height - dh) / 2;
+  var cx = (e.touches ? e.touches[0].clientX : e.clientX), cy = (e.touches ? e.touches[0].clientY : e.clientY);
+  var x = (cx - offX) / dw, y = (cy - offY) / dh;
+  return { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) };
+}
+
+var lastMove = 0, bound = false;
+function bindControls(){
+  if (bound) return; bound = true;
+  var v = $("screen");
+  v.addEventListener("mousemove", function(e){ var now = Date.now(); if (now - lastMove < 16) return; lastMove = now; var p = norm(e); ctrlSend({ kind: "move", x: p.x, y: p.y }); });
+  v.addEventListener("mousedown", function(e){ e.preventDefault(); v.focus(); var p = norm(e); ctrlSend({ kind: "down", x: p.x, y: p.y, button: e.button }); });
+  v.addEventListener("mouseup", function(e){ e.preventDefault(); ctrlSend({ kind: "up", button: e.button }); });
+  v.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  v.addEventListener("wheel", function(e){ e.preventDefault(); ctrlSend({ kind: "scroll", dy: e.deltaY, amount: Math.max(1, Math.round(Math.abs(e.deltaY) / 40)) }); }, { passive: false });
+
+  var moved = false;
+  v.addEventListener("touchstart", function(e){ e.preventDefault(); moved = false; var p = norm(e); ctrlSend({ kind: "move", x: p.x, y: p.y }); }, { passive: false });
+  v.addEventListener("touchmove", function(e){ e.preventDefault(); moved = true; var p = norm(e); ctrlSend({ kind: "move", x: p.x, y: p.y }); }, { passive: false });
+  v.addEventListener("touchend", function(e){ e.preventDefault(); if (!moved) ctrlSend({ kind: "click", button: 0 }); }, { passive: false });
+
+  v.addEventListener("keydown", function(e){ e.preventDefault(); ctrlSend({ kind: "key", key: e.key, text: e.key.length === 1 ? e.key : undefined, down: true }); });
+  v.addEventListener("keyup", function(e){ e.preventDefault(); ctrlSend({ kind: "key", key: e.key, down: false }); });
+
+  var hi = $("hiddenInput");
+  $("kb").onclick = function(){ hi.focus(); };
+  hi.addEventListener("input", function(e){ var t = e.target.value; if (t) { ctrlSend({ kind: "type", text: t }); e.target.value = ""; } });
+  hi.addEventListener("keydown", function(e){ if (e.key === "Backspace") ctrlSend({ kind: "combo", name: "backspace" }); if (e.key === "Enter") ctrlSend({ kind: "combo", name: "enter" }); });
+
+  $("monitor").onchange = function(e){ sig({ to: "agent", type: "select-screen", sourceId: e.target.value }); };
+  $("quality").onchange = function(e){ if (e.target.value !== "auto") sig({ to: "agent", type: "set-quality", level: e.target.value }); };
+  $("ctrlaltdel").onclick = function(){ ctrlSend({ kind: "combo", name: "taskmanager" }); };
+  $("full").onclick = function(){ var el = $("screen"); if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen(); };
+  $("hang").onclick = function(){ try { sig({ to: "agent", type: "stop" }); } catch(_){} location.reload(); };
+  $("save").onclick = function(){ var name = prompt("Nome da máquina:", "Máquina " + curCode); if (!name) return; var m = getMachines().filter(function(k){ return k.code !== curCode; }); m.push({ code: curCode, name: name }); saveMachines(m); setStatus("máquina salva ✓"); };
+
+  // Painel de arquivos
+  $("files").onclick = function(){ var p = $("filePanel"); p.style.display = p.style.display === "none" ? "flex" : "none"; if (p.style.display === "flex") fileList(""); };
+  $("fileClose").onclick = function(){ $("filePanel").style.display = "none"; };
+  var dz = $("dropzone");
+  dz.addEventListener("dragover", function(e){ e.preventDefault(); dz.classList.add("drag"); });
+  dz.addEventListener("dragleave", function(){ dz.classList.remove("drag"); });
+  dz.addEventListener("drop", function(e){ e.preventDefault(); dz.classList.remove("drag"); var fs = e.dataTransfer.files; for (var i = 0; i < fs.length; i++) sendFile(fs[i]); });
+}
+
+// ---------- Transferência de arquivos ----------
+var fileReq = 0, pending = {};
+function fop(o){ if (filesCh && filesCh.readyState === "open") filesCh.send(JSON.stringify(o)); }
+function fileList(dir){ var id = "l" + (++fileReq); fop({ op: "list", id: id, dir: dir }); }
+function onFileMsg(ev){
+  var m; try { m = JSON.parse(ev.data); } catch(e){ return; }
+  if (m.op === "list-result") {
+    var box = $("fileList"); box.innerHTML = "";
+    if (m.parent !== m.dir) { var up = document.createElement("div"); up.className = "px-2 py-1 hover:bg-slate-800 rounded cursor-pointer text-slate-400"; up.textContent = "⬆ .."; up.onclick = function(){ fileList(m.parent); }; box.appendChild(up); }
+    (m.items || []).forEach(function(it){
+      var row = document.createElement("div"); row.className = "px-2 py-1 hover:bg-slate-800 rounded cursor-pointer flex items-center gap-2";
+      row.innerHTML = "<span>" + (it.dir ? "📁" : "📄") + "</span><span class='flex-1 truncate'>" + it.name + "</span>";
+      row.onclick = function(){ if (it.dir) fileList(m.dir + "/" + it.name); else getFile(m.dir + "/" + it.name, it.name); };
+      box.appendChild(row);
+    });
+  } else if (m.op === "get-result") {
+    pending[m.id] = { name: m.name, buf: "" };
+  } else if (m.kind === "begin") {
+    if (pending[m.id]) pending[m.id].total = m.total;
+  } else if (m.kind === "chunk") {
+    if (pending[m.id]) pending[m.id].buf += m.data;
+  } else if (m.kind === "end") {
+    var it = pending[m.id]; if (it) { downloadB64(it.name, it.buf); delete pending[m.id]; }
+  } else if (m.op === "put-done") {
+    setStatus("arquivo enviado ✓");
+  }
+}
+function getFile(path, name){ var id = "g" + (++fileReq); pending[id] = { name: name, buf: "" }; fop({ op: "get", id: id, path: path }); }
+function downloadB64(name, b64){
+  var bin = atob(b64), arr = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  var url = URL.createObjectURL(new Blob([arr]));
+  var a = document.createElement("a"); a.href = url; a.download = name; a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+}
+function sendFile(file){
+  var id = "p" + (++fileReq), reader = new FileReader();
+  reader.onload = function(){
+    var b64 = reader.result.split(",")[1] || "";
+    fop({ op: "put-begin", id: id, name: file.name });
+    var CH = 12000;
+    for (var i = 0; i < b64.length; i += CH) fop({ op: "put-chunk", id: id, data: b64.slice(i, i + CH) });
+    fop({ op: "put-end", id: id });
+    setStatus("enviando " + file.name + "…");
+  };
+  reader.readAsDataURL(file);
+}
+
+renderSaved();

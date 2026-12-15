@@ -1,0 +1,36 @@
+{
+  "name": "orb-remote-agent",
+  "version": "1.0.0",
+  "description": "Orb — agente de acesso remoto (host): captura a tela e recebe controle via WebRTC.",
+  "main": "src/main.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
+  },
+  "dependencies": {
+    "@nut-tree-fork/nut-js": "^4.2.0",
+    "@supabase/supabase-js": "^2.45.0"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "app.uwy.orb.remote",
+    "productName": "Orb Acesso Remoto",
+    "files": ["src/**/*", "config.json"],
+    "win": { "target": "nsis", "requestedExecutionLevel": "requireAdministrator" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": true,
+      "allowElevation": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "OrbAcessoRemoto-Setup.exe",
+      "shortcutName": "Orb Acesso Remoto"
+    },
+    "linux": { "target": "AppImage", "artifactName": "OrbAcessoRemoto.AppImage" }
+  }
+}
