@@ -4,7 +4,7 @@ from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parent
 with socket.socket() as s: s.bind(("127.0.0.1",0)); port=s.getsockname()[1]
-server=subprocess.Popen([sys.executable,"-m","http.server",str(port),"--bind","127.0.0.1","--directory",str(root/"..")],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+server=subprocess.Popen([sys.executable,"-m","http.server",str(port),"--bind","127.0.0.1","--directory",str(root.parent)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 origin=f"http://127.0.0.1:{port}"
 try:
  for i in range(20):
@@ -63,11 +63,25 @@ try:
   assert one.evaluate("current.peer.getTransceivers().length") == 1
   assert one.evaluate("current.peer.getTransceivers()[0].currentDirection")=="sendonly"
   assert other.evaluate("current.peer.getTransceivers()[0].currentDirection")=="recvonly"
+  one.evaluate("window.firstPeer=current.peer; firstPeer.connectionState='connected'; firstPeer.onconnectionstatechange()")
+  one.locator("#renew").click()
+  one.wait_for_function("document.querySelector('#invite').value.startsWith('ORB1.')")
+  new_invite=one.locator("#invite").input_value()
+  assert new_invite != invite
+  assert one.evaluate("current.peer===firstPeer && firstPeer.connectionState==='connected'")
+  one.locator("#reply").fill(reply);one.locator("#start").click()
+  assert "não pertence" in one.locator("#status").inner_text()
+  assert one.evaluate("current.peer===firstPeer && firstPeer.connectionState==='connected'")
+  other.locator("#end").click()
+  other.locator("#received").fill(new_invite);other.locator("#answer").click()
+  other.wait_for_function("document.querySelector('#answer-code').value.startsWith('ORB1.')")
+  one.locator("#reply").fill(other.locator("#answer-code").input_value());one.locator("#start").click()
+  assert one.evaluate("firstPeer.connectionState==='closed' && current.peer!==firstPeer")
   one.locator("#end").click()
   assert one.evaluate("syntheticTrack.readyState")=="ended"
   assert one.evaluate("current===null")
   assert not errors, errors
-  print("PASS: janela recusada, uma única trilha WebRTC, convite/resposta e autorização explícita, encerramento parou a captura (mídia e transporte simulados).")
+  print("PASS: janela recusada, uma única trilha WebRTC, convite/resposta e autorização explícita, renovação não derrubou o espectador, código antigo recusado, troca explícita encerrou o anterior (mídia e transporte simulados).")
   browser.close()
 except Exception:
  try: print("host:",one.locator("#status").inner_text(timeout=2000),"viewer:",other.locator("#status").inner_text(timeout=2000), "errors:",errors,flush=True)

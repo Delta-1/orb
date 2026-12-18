@@ -1,10 +1,28 @@
 {
   "manifest_version": 3,
   "name": "Orb · Compartilhar aba",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Visualização de uma aba escolhida por você. Sem áudio nem controle remoto.",
   "minimum_chrome_version": "120",
-  "action": {"default_title": "Orb · Compartilhar aba"},
-  "background": {"service_worker": "abrir.js"},
-  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none';"}
+  "action": {
+    "default_title": "Orb · Compartilhar aba",
+    "default_icon": {
+      "16": "orb-16.png",
+      "32": "orb-32.png",
+      "48": "orb-48.png",
+      "128": "orb-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "abrir.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none';"
+  },
+  "icons": {
+    "16": "orb-16.png",
+    "32": "orb-32.png",
+    "48": "orb-48.png",
+    "128": "orb-128.png"
+  }
 }

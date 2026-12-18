@@ -1,4 +1,4 @@
-ORB · COMPARTILHAR ABA (piloto 0.1.0)
+ORB · COMPARTILHAR ABA (piloto 0.2.0)
 
 Instale nos dois computadores desktop que vão testar, no Chrome ou Edge.
 1. Extraia este ZIP. Guarde a pasta extraída onde ela não será movida.
@@ -15,7 +15,9 @@ Teste usando dois computadores na mesma rede e uma aba sem dados sensíveis.
    Assistir a uma aba, cola o convite, gera e devolve a resposta.
 3. Quem mostra cola a resposta e clica Confirmar e transmitir. Antes desse
    clique, a imagem fica só na prévia local.
-4. Para parar, clique em Encerrar ou feche a página da extensão.
+4. Gerar novo convite revoga o anterior sem desligar quem já assiste.
+   O novo convidado só substitui o anterior quando você confirma a troca.
+5. Para parar, clique em Encerrar ou feche a página da extensão.
 
 Os códigos contêm dados temporários da conexão e não devem ser publicados.
 O piloto não solicita permissões amplas, não envia áudio, não grava nem
