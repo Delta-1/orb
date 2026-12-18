@@ -40,6 +40,9 @@ remoteEl?.addEventListener("keydown", (e) => { if (e.key === "Enter") doConnect(
 
 let supabase = null, cfg = null, channel = null, pc = null, stream = null;
 let videoSender = null, audioSender = null;
+let sessionGeneration = 0, disconnectTimer = null, qualityWork = Promise.resolve();
+let streaming = false, pendingQuality = null, requestId = null, queuedIce = [];
+ipcRenderer.on("end-support", () => { send({to:"operator", type:"host-ended"}); cleanup(); });
 let screens = [], currentSourceId = null, currentQuality = "alta";
 
 // ---- Qualidade turbinada (melhor que a base): resoluções e bitrates maiores ----
@@ -69,16 +72,41 @@ function join() {
   channel = supabase.channel(`orb-${cfg.accessCode}`, { config: { broadcast: { self: false } } });
   channel.on("broadcast", { event: "signal" }, ({ payload }) => onSignal(payload)).subscribe();
 }
-function send(payload) { channel?.send({ type: "broadcast", event: "signal", payload }); }
+function send(payload) {
+  if (requestId) channel?.send({ type: "broadcast", event: "signal", payload: { ...payload, requestId } });
+}
 
 async function onSignal(msg) {
   if (!msg || msg.to !== "agent") return;
-  if (msg.type === "connect") await startStreaming();
+  if (msg.type === "connect") {
+    if (typeof msg.requestId !== "string" || !/^[a-f0-9-]{36}$/i.test(msg.requestId)) return;
+    if (streaming || pc) {
+      if (requestId !== msg.requestId) channel?.send({
+        type:"broadcast", event:"signal", payload:{to:"operator", type:"busy", requestId:msg.requestId},
+      });
+      return;
+    }
+    requestId = msg.requestId;
+    await startStreaming();
+    return;
+  }
+  if (!requestId || msg.requestId !== requestId) return;
+  const peer = pc;
+  if (msg.type === "stop") cleanup();
   else if (msg.type === "select-screen") await switchScreen(msg.sourceId);
   else if (msg.type === "set-quality") await setQuality(msg.level);
-  else if (msg.type === "answer") { try { await pc?.setRemoteDescription(msg.sdp); } catch {} }
-  else if (msg.type === "ice" && msg.candidate) { try { await pc?.addIceCandidate(msg.candidate); } catch {} }
-  else if (msg.type === "stop") cleanup();
+  else if (msg.type === "answer" && peer) {
+    try {
+      await peer.setRemoteDescription(msg.sdp);
+      if (peer !== pc) return;
+      for (const candidate of queuedIce.splice(0)) {
+        try { await peer.addIceCandidate(candidate); } catch {}
+      }
+    } catch {}
+  } else if (msg.type === "ice" && peer && msg.candidate) {
+    if (!peer.remoteDescription) { if (queuedIce.length < 64) queuedIce.push(msg.candidate); }
+    else try { await peer.addIceCandidate(msg.candidate); } catch {}
+  }
 }
 
 async function captureScreen(sourceId) {
@@ -119,67 +147,131 @@ function preferCodecs(pc) {
   } catch {}
 }
 
-async function setQuality(level) {
-  if (!QUALITY[level] || !videoSender || !currentSourceId) return;
-  currentQuality = level;
-  const old = stream;
-  try {
-    const ns = await captureScreen(currentSourceId);
-    await videoSender.replaceTrack(ns.getVideoTracks()[0]);
-    const na = ns.getAudioTracks()[0] || null;
-    if (audioSender && na) { try { await audioSender.replaceTrack(na); } catch {} }
-    else if (!audioSender && na && pc) { try { audioSender = pc.addTrack(na, ns); } catch {} }
-    try { old?.getTracks().forEach((t) => t.stop()); } catch {}
-    stream = ns;
+function setQuality(level) {
+  if (!Object.hasOwn(QUALITY, level) || !videoSender || !pc || switching) return;
+  pendingQuality = level;
+  const peer = pc;
+  const sender = videoSender;
+  qualityWork = qualityWork.catch(() => {}).then(async () => {
+    if (pc !== peer || videoSender !== sender || pendingQuality === null) return;
+    const requested = pendingQuality;
+    pendingQuality = null;
+    if (requested === currentQuality) return;
+    const q = QUALITY[requested];
+    const track = sender.track;
+    if (!track || track.readyState !== "live") return;
+    // Keep the same track and audio. Reacquiring screen capture here can
+    // disrupt the desktop stream and race with disconnect/monitor changes.
+    if (typeof track.applyConstraints === "function") {
+      try {
+        await track.applyConstraints({
+          width: { max: q.maxWidth }, height: { max: q.maxHeight },
+          frameRate: { max: q.maxFrameRate },
+        });
+      } catch {}
+    }
+    if (pc !== peer || videoSender !== sender || sender.track !== track) return;
+    currentQuality = requested;
+    try { track.contentHint = requested === "game" ? "motion" : "text"; } catch {}
     await tuneVideoSender();
-    setStatus("Qualidade: " + level);
-  } catch (e) { setStatus("Falha ao mudar qualidade: " + e.message); }
+    if (pc === peer && videoSender === sender) setStatus("Qualidade: " + requested);
+  });
+  return qualityWork;
 }
 
 async function startStreaming() {
-  cleanup();
-  currentQuality = "alta";
-  setStatus("Operador conectando… iniciando captura.");
-  screens = await ipcRenderer.invoke("get-sources");
-  const src = screens[0];
-  if (!src) { setStatus("Nenhuma tela encontrada."); return; }
-  ipcRenderer.send("set-display", src.display_id);
-  currentSourceId = src.id;
-  stream = await captureScreen(src.id);
+  if (streaming || pc) return;
+  streaming = true;
+  const generation = ++sessionGeneration;
+  try {
+    if (!(await ipcRenderer.invoke("approve-support")) || generation !== sessionGeneration) {
+      if (generation === sessionGeneration) { send({to:"operator", type:"declined"}); cleanup(); }
+      return;
+    }
+    currentQuality = "alta";
+    setStatus("Operador conectando… iniciando captura.");
+    screens = await ipcRenderer.invoke("get-sources");
+    if (generation !== sessionGeneration) return;
+    const src = screens[0];
+    if (!src) { cleanup(); setStatus("Nenhuma tela encontrada."); return; }
+    ipcRenderer.send("set-display", src.display_id);
+    currentSourceId = src.id;
+    const captured = await captureScreen(src.id);
+    if (generation !== sessionGeneration) { stopTracks(captured); return; }
+    stream = captured;
 
-  pc = new RTCPeerConnection({ iceServers: ICE });
-  stream.getTracks().forEach((t) => { const s = pc.addTrack(t, stream); if (t.kind === "video") videoSender = s; if (t.kind === "audio") audioSender = s; });
-  preferCodecs(pc);
-  await tuneVideoSender();
+    const peer = pc = new RTCPeerConnection({ iceServers: ICE });
+    stream.getTracks().forEach((t) => { const s = pc.addTrack(t, stream); if (t.kind === "video") videoSender = s; if (t.kind === "audio") audioSender = s; });
+    preferCodecs(pc);
+    await tuneVideoSender();
+    if (pc !== peer) return;
 
-  const control = pc.createDataChannel("control");
-  control.onmessage = (ev) => { try { ipcRenderer.send("input", JSON.parse(ev.data)); } catch {} };
+    const control = pc.createDataChannel("control");
+    control.onmessage = (ev) => { if (pc !== peer) return; try { ipcRenderer.send("input", JSON.parse(ev.data)); } catch {} };
 
-  const files = pc.createDataChannel("files");
-  files.binaryType = "arraybuffer";
-  files.onmessage = (ev) => handleFileOp(files, ev.data);
+    const files = pc.createDataChannel("files");
+    files.binaryType = "arraybuffer";
+    files.onmessage = (ev) => { if (pc === peer) handleFileOp(files, ev.data); };
 
-  pc.onicecandidate = (e) => { if (e.candidate) send({ to: "operator", type: "ice", candidate: e.candidate }); };
-  pc.onconnectionstatechange = () => { setStatus("Conexão: " + pc.connectionState); if (["disconnected", "failed", "closed"].includes(pc.connectionState)) cleanup(); };
+    pc.onicecandidate = (e) => { if (e.candidate) send({ to: "operator", type: "ice", candidate: e.candidate }); };
+    peer.onconnectionstatechange = () => {
+      if (pc !== peer) return;
+      const state = peer.connectionState;
+      clearTimeout(disconnectTimer);
+      if (state === "failed" || state === "closed") cleanup();
+      else if (state === "disconnected") {
+        setStatus("Conexão instável. Aguardando a rede…");
+        disconnectTimer = setTimeout(() => {
+          if (pc === peer && peer.connectionState === "disconnected") cleanup();
+        }, 8000);
+      } else setStatus("Conexão: " + state);
+    };
 
-  const offer = await pc.createOffer();
-  await pc.setLocalDescription(offer);
-  send({ to: "operator", type: "offer", sdp: offer });
-  send({ to: "operator", type: "screens", list: screens.map((s, i) => ({ id: s.id, name: s.name || `Monitor ${i + 1}` })) });
-  setStatus("Transmitindo a tela…");
+    const offer = await pc.createOffer();
+    if (pc !== peer) return;
+    await peer.setLocalDescription(offer);
+    if (pc !== peer) return;
+    send({ to: "operator", type: "offer", sdp: offer });
+    send({ to: "operator", type: "screens", list: screens.map((s, i) => ({ id: s.id, name: s.name || `Monitor ${i + 1}` })) });
+    setStatus("Transmitindo a tela…");
+  } catch {
+    if (generation === sessionGeneration) {
+      cleanup();
+      setStatus("Não foi possível compartilhar a tela. Tente novamente.");
+    }
+  }
 }
 
+let switching = false;
 async function switchScreen(sourceId) {
   const src = screens.find((s) => s.id === sourceId);
-  if (!src || !videoSender) return;
+  if (!src || !videoSender || switching || sourceId === currentSourceId) return;
+  const peer = pc, sender = videoSender, original = stream;
+  switching = true;
+  let captured;
   try {
-    const ns = await captureScreen(src.id);
-    await videoSender.replaceTrack(ns.getVideoTracks()[0]);
-    try { stream?.getTracks().forEach((t) => t.stop()); } catch {}
-    stream = ns; currentSourceId = src.id;
+    await qualityWork.catch(() => {});
+    if (pc !== peer || videoSender !== sender) return;
+    captured = await captureScreen(src.id);
+    if (pc !== peer || videoSender !== sender) return;
+    const newVideo = captured.getVideoTracks()[0];
+    if (!newVideo) throw new Error("Tela indisponível");
+    await sender.replaceTrack(newVideo);
+    if (pc !== peer || videoSender !== sender) return;
+    const oldAudio = original?.getAudioTracks() || [];
+    stream = new MediaStream([newVideo, ...oldAudio]);
+    original?.getVideoTracks().forEach((t) => t.stop());
+    currentSourceId = src.id;
     ipcRenderer.send("set-display", src.display_id);
     setStatus("Monitor trocado.");
-  } catch (e) { setStatus("Falha ao trocar monitor: " + e.message); }
+  } catch {
+    if (pc === peer) setStatus("Falha ao trocar monitor. A tela anterior foi mantida.");
+  } finally {
+    for (const track of captured?.getTracks() || []) {
+      if (!stream?.getTracks().includes(track)) track.stop();
+    }
+    switching = false;
+  }
 }
 
 // Transferência de arquivos (operador <-> máquina) pelo data channel.
@@ -204,9 +296,22 @@ async function handleFileOp(ch, raw) {
   } catch (e) { ch.send(JSON.stringify({ op: "error", id: m.id, message: e.message })); }
 }
 
+function stopTracks(media) {
+  for (const track of media?.getTracks() || []) track.stop();
+}
 function cleanup() {
-  try { stream?.getTracks().forEach((t) => t.stop()); } catch {}
-  try { pc?.close(); } catch {}
+  sessionGeneration++;
+  clearTimeout(disconnectTimer);
+  const peer = pc, media = stream;
   pc = null; stream = null; videoSender = null; audioSender = null;
+  currentSourceId = null; streaming = false; pendingQuality = null; requestId = null; queuedIce = [];
+  incoming.clear();
+  ipcRenderer.send("support-ended");
+  if (peer) {
+    peer.onconnectionstatechange = null;
+    peer.onicecandidate = null;
+    peer.close();
+  }
+  stopTracks(media);
   setStatus("Online — pronto. Informe o código ao operador.");
 }
