@@ -60,6 +60,14 @@ try:
         assert page.evaluate("signals.filter(s=>s.type==='connect')[1].requestId")!=id1
         page.evaluate("""id=>channels[1].receive({payload:{to:"operator",type:"host-ended",requestId:id}})""",id1)
         assert page.evaluate("!!pc"), "stale signal must not end a new session"
+        page.goto(origin+"/?app=1&mycode=123456789", wait_until="domcontentloaded")
+        qr = page.locator("#myqr")
+        assert qr.is_visible()
+        assert qr.get_attribute("src").startswith("data:image/png;base64,")
+        with page.expect_download() as download:
+            page.locator("#saveMyQr").click()
+        assert download.value.suggested_filename == "orb-suporte.png"
+        assert Path(download.value.path()).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
         assert not errors, errors
         print("PASS: QR requires click, session connects, queued ICE applied, ends/reopens without reload, stale signal ignored (mock transport).")
         browser.close()

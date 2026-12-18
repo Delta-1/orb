@@ -4,5 +4,8 @@
   "description": "Orb — console do operador (orb.uwy.app)",
   "scripts": {
     "start": "node server.js"
+  },
+  "dependencies": {
+    "qrcode-generator": "1.4.4"
   }
 }
