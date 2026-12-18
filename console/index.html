@@ -418,36 +418,88 @@ async function rememberDevice(code,name){
 $("code").addEventListener("keydown", function(e){ if (e.key==="Enter"){ e.stopPropagation(); connect(); } });
 $("connectBtn").onclick = connect;
 
+var attemptTimer, lostTimer, leaving = false;
+function endSession(message, notify){
+  var current = channel, peer = pc;
+  clearTimeout(attemptTimer); clearTimeout(lostTimer);
+  var stop = null;
+  if (notify && current) {
+    try { stop = current.send({type:"broadcast",event:"signal",payload:{to:"agent",type:"stop"}}); } catch(_) {}
+  }
+  channel = null; pc = null; control = null; filesCh = null;
+  if (peer) { peer.onconnectionstatechange=null; peer.ontrack=null; peer.onicecandidate=null; peer.close(); }
+  if (current) {
+    leaving = true;
+    var client = supabase, removed = false;
+    var remove = function(){
+      if (removed) return;
+      removed = true;
+      Promise.resolve().then(function(){return client.removeChannel(current);}).catch(function(){}).finally(function(){ leaving=false; });
+    };
+    if (stop) { Promise.resolve(stop).then(remove,remove); setTimeout(remove,500); } else remove();
+  }
+  $("screen").srcObject=null; $("bg").srcObject=null;
+  $("session").style.display="none"; $("gate").style.display="";
+  $("filePanel").style.display="none"; loader(false);
+  if(message) gstat(message);
+}
 function connect(){
+  if (pc || leaving) return;
   var code = ($("code").value || "").split("").filter(function(c){ return c>="0"&&c<="9"; }).join("");
   if (code.length < 6) { gstat("> CODIGO INVALIDO"); sfxError(); return; }
+  adaptIdx = 3; goodStreak = 0;
   curCode = code; gstat("> PROCURANDO USUARIO..."); loader(true); sfxClick();
   supabase = authClient || window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
   rememberDevice(code);
 
-  pc = new RTCPeerConnection({ iceServers: ICE });
-  pc.ontrack = function(e){ $("screen").srcObject=e.streams[0]; $("bg").srcObject=e.streams[0]; showSession(); setStatus("AO VIVO"); loader(false); lowLatency(); startAdaptive(); sfxConnect(); };
-  pc.onicecandidate = function(e){ if (e.candidate) sig({ to:"agent", type:"ice", candidate:e.candidate }); };
+  var peer = pc = new RTCPeerConnection({ iceServers: ICE });
+  var remoteIce = [];
+  pc.ontrack = function(e){ if (pc !== peer) return; clearTimeout(attemptTimer); $("screen").srcObject=e.streams[0]; $("bg").srcObject=e.streams[0]; showSession(); setStatus("AO VIVO"); loader(false); lowLatency(); startAdaptive(); sfxConnect(); };
+  pc.onicecandidate = function(e){ if (pc === peer && e.candidate) sig({ to:"agent", type:"ice", candidate:e.candidate }); };
   pc.ondatachannel = function(e){
+    if (peer !== pc) { e.channel.close(); return; }
     if (e.channel.label==="control") control=e.channel;
     if (e.channel.label==="files"){ filesCh=e.channel; filesCh.binaryType="arraybuffer"; filesCh.onmessage=onFileMsg; }
   };
   pc.onconnectionstatechange = function(){
-    if (pc.connectionState==="connected"){ setStatus("AO VIVO"); loader(false); }
-    if (["failed","disconnected"].indexOf(pc.connectionState)>=0) setStatus("CONEXAO PERDIDA");
+    if (peer !== pc) return;
+    clearTimeout(lostTimer);
+    if (peer.connectionState==="connected"){ setStatus("AO VIVO"); loader(false); }
+    if (peer.connectionState==="failed") endSession("> CONEXÃO PERDIDA. TENTE NOVAMENTE.", false);
+    if (peer.connectionState==="disconnected"){
+      setStatus("AGUARDANDO A REDE…");
+      lostTimer=setTimeout(function(){
+        if (pc===peer && peer.connectionState==="disconnected") endSession("> CONEXÃO PERDIDA. TENTE NOVAMENTE.", false);
+      },8000);
+    }
   };
 
-  channel = supabase.channel("orb-"+code, { config:{ broadcast:{ self:false } } });
+  var activeChannel = channel = supabase.channel("orb-"+code, { config:{ broadcast:{ self:false } } });
   channel.on("broadcast", { event:"signal" }, async function(ev){
-    var msg=ev.payload; if (msg.to!=="operator") return;
-    if (msg.type==="screens" && msg.list){ var s2=$("monitor"); s2.innerHTML=""; msg.list.forEach(function(s){ var o=document.createElement("option"); o.value=s.id; o.textContent=s.name; s2.appendChild(o); }); }
-    else if (msg.type==="offer" && msg.sdp){ gstat("> ESTABELECENDO CONEXAO..."); await pc.setRemoteDescription(msg.sdp); var a=await pc.createAnswer(); await pc.setLocalDescription(a); sig({ to:"agent", type:"answer", sdp:a }); }
-    else if (msg.type==="ice" && msg.candidate){ try{ await pc.addIceCandidate(msg.candidate); }catch(_){} }
-  }).subscribe(function(s){
-    if (s==="SUBSCRIBED"){ sig({ to:"agent", type:"connect" }); gstat("> PROCURANDO USUARIO..."); }
-    if (s==="CHANNEL_ERROR"){ gstat("> ERRO DE CONEXAO"); loader(false); }
+    if (pc!==peer || channel!==activeChannel) return;
+    var msg=ev.payload; if (!msg || msg.to!=="operator") return;
+    if (msg.type==="screens" && Array.isArray(msg.list)){ var s2=$("monitor"); s2.innerHTML=""; msg.list.forEach(function(s){ var o=document.createElement("option"); o.value=s.id; o.textContent=s.name; s2.appendChild(o); }); }
+    else if (msg.type==="offer" && msg.sdp){
+      try {
+        gstat("> ESTABELECENDO CONEXÃO...");
+        await peer.setRemoteDescription(msg.sdp);
+        for (var candidate of remoteIce.splice(0)) { try { await peer.addIceCandidate(candidate); } catch(_){} }
+        var a=await peer.createAnswer(); await peer.setLocalDescription(a);
+        if (pc===peer && channel===activeChannel) sig({ to:"agent", type:"answer", sdp:a });
+      } catch(_) { if (pc===peer) endSession("> NÃO FOI POSSÍVEL CONECTAR. TENTE NOVAMENTE.", false); }
+    }
+    else if (msg.type==="ice" && msg.candidate){
+      if (!peer.remoteDescription) { if (remoteIce.length<64) remoteIce.push(msg.candidate); }
+      else try { await peer.addIceCandidate(msg.candidate); } catch(_){}
+    }
+  }).subscribe(function(state){
+    if (pc!==peer || channel!==activeChannel) return;
+    if (state==="SUBSCRIBED") { sig({ to:"agent", type:"connect" }); gstat("> AGUARDANDO O COMPUTADOR REMOTO..."); }
+    if (state==="CHANNEL_ERROR" || state==="TIMED_OUT" || state==="CLOSED") endSession("> ERRO DE CONEXÃO. TENTE NOVAMENTE.", false);
   });
-  setTimeout(function(){ if(!$("screen").srcObject){ gstat("> SEM RESPOSTA. APP ABERTO NO PC? (MESMA REDE/VPN)"); loader(false); } }, 14000);
+  attemptTimer=setTimeout(function(){
+    if(pc===peer && !$("screen").srcObject) endSession("> SEM RESPOSTA. CONFIRA O ORB NO COMPUTADOR REMOTO.", false);
+  },45000);
 }
 
 function showSession(){ $("gate").style.display="none"; $("session").style.display="flex"; bindControls(); }
@@ -456,8 +508,8 @@ function ctrlSend(o){ if (control && control.readyState==="open") control.send(J
 
 var ADAPT=["leve","baixa","media","alta","ultra"], adaptIdx=3, goodStreak=0, adaptStarted=false;
 function startAdaptive(){ if(adaptStarted) return; adaptStarted=true; setInterval(async function(){
-  if ($("quality").value!=="auto"||!pc) return;
-  try{ var stats=await pc.getStats(), inbound=null; stats.forEach(function(r){ if(r.type==="inbound-rtp"&&r.kind==="video") inbound=r; }); if(!inbound) return;
+  if ($("quality").value!=="auto"||!pc||pc.connectionState!=="connected") return;
+  try{ var active=pc, stats=await active.getStats(), inbound=null; if (active!==pc) return; stats.forEach(function(r){ if(r.type==="inbound-rtp"&&r.kind==="video") inbound=r; }); if(!inbound) return;
     var fps=inbound.framesPerSecond||0, bad=(fps>0&&fps<12)||(inbound.jitter&&inbound.jitter>0.05);
     if(bad){ goodStreak=0; if(adaptIdx>0){ adaptIdx--; applyAuto(); } } else { goodStreak++; if(goodStreak>=4&&adaptIdx<ADAPT.length-1){ adaptIdx++; goodStreak=0; applyAuto(); } }
   }catch(_){} }, 2500); }
@@ -486,7 +538,7 @@ function bindControls(){
   }
   $("monitor").onchange=function(e){ sig({to:"agent",type:"select-screen",sourceId:e.target.value}); };
   $("quality").onchange=function(e){ if(e.target.value!=="auto") sig({to:"agent",type:"set-quality",level:e.target.value}); };
-  $("hang").onclick=function(){ try{ sig({to:"agent",type:"stop"}); }catch(_){} location.reload(); };
+  $("hang").onclick=function(){ endSession("> SESSÃO ENCERRADA. PRONTO PARA CONECTAR.", !!$("screen").srcObject); };
   if($("zoom")) $("zoom").onclick=toggleZoom;
   $("save").onclick=function(){ var name=prompt("Nome da maquina:", "Maquina "+curCode); if(!name) return; var m=getMachines().filter(function(k){return k.code!==curCode;}); m.push({code:curCode,name:name}); saveMachines(m); rememberDevice(curCode,name); setStatus(user?"MAQUINA SALVA (NA CONTA)":"MAQUINA SALVA"); };
   $("files").onclick=function(){ var p=$("filePanel"); p.style.display=p.style.display==="flex"?"none":"flex"; if(p.style.display==="flex") fileList(""); };
