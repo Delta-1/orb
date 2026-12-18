@@ -59,10 +59,17 @@
   .barcode{height:30px;width:120px;opacity:.8;
     background:repeating-linear-gradient(90deg, var(--g) 0 2px, transparent 2px 4px, var(--g) 4px 7px, transparent 7px 9px, var(--g) 9px 10px, transparent 10px 14px)}
   @media (max-height:600px){ .legend,.foot{display:none} }
-  #loader{position:fixed;inset:3px;pointer-events:none;z-index:90;opacity:0;transition:opacity .3s}
+  #loader{position:fixed;top:5px;left:5px;width:calc(100% - 10px);height:calc(100% - 10px);overflow:visible;pointer-events:none;z-index:90;opacity:0;transition:opacity .25s}
   #loader.on{opacity:1}
-  #loader rect{fill:none;stroke:var(--g);stroke-width:4;stroke-linecap:round;stroke-dasharray:22 26;filter:drop-shadow(0 0 8px var(--g));animation:run 14s linear infinite}
-  @keyframes run{to{stroke-dashoffset:-2400}}
+  #loader rect{fill:none;stroke:var(--g);stroke-width:3}
+  #loader .loader-frame{opacity:.24}
+  #loader .loader-sweep{stroke-linecap:round;stroke-dasharray:125 875;filter:drop-shadow(0 0 5px var(--g))}
+  #loader.on .loader-sweep{animation:orb-edge-sweep 3.2s linear infinite}
+  @keyframes orb-edge-sweep{to{stroke-dashoffset:-1000}}
+  @media(prefers-reduced-motion:reduce){
+    #loader{transition:none}
+    #loader.on .loader-sweep{animation:none;stroke-dasharray:none;opacity:.65;filter:none}
+  }
   .ov{position:fixed;inset:0;z-index:95;background:rgba(2,8,4,.85);display:none;align-items:center;justify-content:center;padding:20px}
   .ov.on{display:flex}
   .panel{border:2px solid var(--g);border-radius:10px;background:#050d08;max-width:430px;width:100%;padding:22px;box-shadow:0 0 24px rgba(57,255,122,.25)}
@@ -121,7 +128,10 @@
 </style>
 </head>
 <body>
-  <svg id="loader"><rect x="0" y="0" rx="12" ry="12" width="100%" height="100%"></rect></svg>
+  <svg id="loader" aria-hidden="true" focusable="false">
+    <rect class="loader-frame" x="0" y="0" rx="11" ry="11" width="100%" height="100%"></rect>
+    <rect class="loader-sweep" x="0" y="0" rx="11" ry="11" width="100%" height="100%" pathLength="1000"></rect>
+  </svg>
   <div id="zoomctl"><button id="zmMinus" type="button">−</button><span id="zmVal">2.0×</span><button id="zmPlus" type="button">+</button></div>
 
   <!-- GATE -->
