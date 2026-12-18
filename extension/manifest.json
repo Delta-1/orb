@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Orb · Compartilhar aba",
+  "version": "0.1.0",
+  "description": "Visualização de uma aba escolhida por você. Sem áudio nem controle remoto.",
+  "minimum_chrome_version": "120",
+  "action": {"default_title": "Orb · Compartilhar aba"},
+  "background": {"service_worker": "abrir.js"},
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none';"}
+}

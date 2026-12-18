@@ -1,0 +1,26 @@
+ORB · COMPARTILHAR ABA (piloto 0.1.0)
+
+Instale nos dois computadores desktop que vão testar, no Chrome ou Edge.
+1. Extraia este ZIP. Guarde a pasta extraída onde ela não será movida.
+2. Digite chrome://extensions (Chrome) ou edge://extensions (Edge).
+3. Ative o Modo do desenvolvedor e clique em Carregar sem compactação.
+4. Escolha a subpasta Orb-Abas, que contém manifest.json.
+5. Abra o menu de extensões e clique em Orb · Compartilhar aba.
+
+Teste usando dois computadores na mesma rede e uma aba sem dados sensíveis.
+1. Quem mostra: Compartilhar uma aba → Escolher aba do navegador. Na caixa
+   do navegador escolha “Aba” e confirme a aba certa. Janela e tela inteira
+   não são aceitas.
+2. Copie o convite e mande por uma conversa privada. Quem assiste abre
+   Assistir a uma aba, cola o convite, gera e devolve a resposta.
+3. Quem mostra cola a resposta e clica Confirmar e transmitir. Antes desse
+   clique, a imagem fica só na prévia local.
+4. Para parar, clique em Encerrar ou feche a página da extensão.
+
+Os códigos contêm dados temporários da conexão e não devem ser publicados.
+O piloto não solicita permissões amplas, não envia áudio, não grava nem
+controla teclado ou mouse. Não usa servidor de mídia ou relay. Redes que
+bloqueiam comunicação local não são suportadas nesta versão.
+Não foi publicado na loja nem integrado ao botão de instalação de orb.uwy.app.
+Os passos da interface foram validados com transporte simulado; o vídeo entre
+dois computadores ainda precisa ser validado.

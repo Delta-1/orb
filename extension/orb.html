@@ -1,0 +1,18 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Orb · Compartilhar aba</title><link rel="stylesheet" href="orb.css"><script src="orb.js" defer></script></head>
+<body><main><header><span class="mark">◉</span><div><strong>Orb</strong><div class="muted">Compartilhar aba · piloto local</div></div></header>
+<h1>Mostre só a aba escolhida.</h1>
+<p>Uma pessoa assiste. Sem som, sem gravação e sem controle do seu computador. Use dois computadores na mesma rede.</p>
+<div class="roles"><button id="choose-send">Compartilhar uma aba</button><button id="choose-watch">Assistir a uma aba</button><button id="end" class="end" hidden>Encerrar</button></div>
+<p id="status" role="status">Escolha como quer usar o Orb.</p>
+<section id="send" hidden><h2>Compartilhar</h2>
+<button id="pick">Escolher aba do navegador</button>
+<label for="invite">1. Envie este convite por conversa privada</label><textarea id="invite" readonly spellcheck="false"></textarea><button id="copy-invite" class="subtle" disabled>Copiar convite</button>
+<label for="reply">2. Cole a resposta da pessoa que vai assistir</label><textarea id="reply" maxlength="32000" spellcheck="false"></textarea><button id="start" disabled>Confirmar e transmitir</button>
+<div id="preview-area" hidden><p class="muted">Prévia local</p><video id="preview" autoplay muted playsinline></video></div>
+</section>
+<section id="watch" hidden><h2>Assistir</h2>
+<label for="received">1. Cole o convite recebido</label><textarea id="received" maxlength="32000" spellcheck="false"></textarea><button id="answer">Gerar resposta</button>
+<label for="answer-code">2. Devolva esta resposta por conversa privada</label><textarea id="answer-code" readonly spellcheck="false"></textarea><button id="copy-answer" class="subtle" disabled>Copiar resposta</button>
+<video id="remote" autoplay muted playsinline hidden></video>
+</section>
+<footer>Códigos válidos por 5 minutos. A sessão termina em até 15 minutos ou ao fechar esta página. Não use com páginas sensíveis.</footer></main></body></html>
