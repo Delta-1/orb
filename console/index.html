@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="/assets/qr.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -150,10 +150,10 @@
       <div id="mypanel" class="mypanel">
         <div class="mpttl">Seu código — compartilhe para receber suporte</div>
         <div class="mprow">
-          <img id="myqr" class="myqr" alt="QR" title="Toque para copiar o código">
+          <img id="myqr" class="myqr" alt="QR para solicitar suporte" title="Toque para copiar o código" hidden>
           <div>
             <div id="mycode" class="mycode">—</div>
-            <div class="myhint">Toque no QR ou no código para copiar · o QR abre o site já com seu código</div>
+            <div class="myhint">Toque no código para copiar. O QR só preenche o código de suporte.<br><a id="saveMyQr" download="orb-suporte.png" hidden>Baixar QR em PNG</a></div>
           </div>
         </div>
       </div>
@@ -561,7 +561,7 @@ applyCfg(); renderSaved(); buildMenu();
 typeTo($("sub"), "// REMOTE DESKTOP · UWY");
 $("code").focus();
 // Modo app (?app=1&mycode=XXXX): mostra o painel do proprio codigo + QR, sem auto-conectar.
-// Caso contrario, ?code=XXXX (link do QR) prefill + auto-conecta como operador.
+// ?code=XXXX só preenche o código; ainda é preciso pedir conexão.
 (function(){ try{ var q=new URLSearchParams(location.search);
   var app=q.get("app")==="1", my=(q.get("mycode")||"").replace(/\D/g,"");
   if(app && my.length>=6){
@@ -570,11 +570,26 @@ $("code").focus();
     var share = location.origin + "/?code=" + my;
     function cp(){ try{ navigator.clipboard.writeText(my); }catch(e){} var el=$("mycode"), p=el.textContent; el.textContent="COPIADO!"; sfxClick(); setTimeout(function(){ el.textContent=p; },1100); }
     $("mycode").onclick=cp; $("myqr").onclick=cp;
-    if(window.QRCode && QRCode.toDataURL){ QRCode.toDataURL(share, {margin:1,width:208,color:{dark:"#04120a",light:"#ffffff"}}, function(e,u){ if(!e) $("myqr").src=u; }); }
+    if (typeof window.qrcode === "function") {
+      var qr = window.qrcode(0, "M"); qr.addData(share); qr.make();
+      var n = qr.getModuleCount(), margin = 4, factor = 7;
+      var canvas = document.createElement("canvas"); canvas.width = canvas.height = (n + 2 * margin) * factor;
+      var ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#04120a";
+        for (var row=0; row<n; row++) for (var col=0; col<n; col++) {
+          if (qr.isDark(row, col)) ctx.fillRect((col+margin)*factor,(row+margin)*factor,factor,factor);
+        }
+        var png = canvas.toDataURL("image/png");
+        $("myqr").src=png; $("myqr").hidden=false;
+        $("saveMyQr").href=png; $("saveMyQr").hidden=false;
+      }
+    }
     return;
   }
   var c=(q.get("code")||q.get("c")||"").replace(/\D/g,"");
-  if(c.length>=6){ $("code").value=c; setTimeout(connect, 400); }
+  if(c.length>=6){ $("code").value=c; }
 }catch(e){} })();
 </script>
 </body>
